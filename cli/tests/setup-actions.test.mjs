@@ -81,7 +81,7 @@ describe('generator-owned dependencies', () => {
 				selectedHosting: hosting,
 				useRedisCache: false,
 				craftProfile: 'craft6',
-				craftReleaseChannel: 'alpha',
+				craftReleaseChannel: 'beta',
 			},
 			{root},
 		);
@@ -90,8 +90,8 @@ describe('generator-owned dependencies', () => {
 		const composer = JSON.parse(fs.readFileSync(path.join(root, 'composer.json'), 'utf-8'));
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'));
 		expect(composer.require).toMatchObject({
-			'craftcms/cms': '^6.0.0-alpha.16',
-			'laravel/framework': '^13.8',
+			'craftcms/cms': '^6.0.0-beta.4',
+			'laravel/framework': '^13.17',
 		});
 		expect(composer.require['nystudio107/craft-vite']).toBeUndefined();
 		expect(composer.autoload['psr-4']).toMatchObject({'App\\': 'app/'});
@@ -187,7 +187,7 @@ describe('generated DDEV sidecars', () => {
 		const config = fs.readFileSync(path.join(paths.root, '.ddev/config.yaml'), 'utf-8');
 		expect(config).toContain('type: laravel');
 		expect(config).toContain('docroot: public');
-		expect(config).toContain('# Craft 6 alpha profile options: MySQL 8.4 or PostgreSQL 18.');
+		expect(config).toContain('# Craft 6 beta profile options: MySQL 8.4 or PostgreSQL 18.');
 		expect(config).not.toContain('# Craft 5 requires:');
 		expect(config).toContain('upload_dirs:\n    - public/assets\n    - storage\n');
 	});

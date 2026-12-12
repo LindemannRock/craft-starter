@@ -54,6 +54,10 @@ export function applyPlatformScaffold({ craftProfile, root = ROOT, scaffoldRoot 
 		if (!fs.existsSync(overlay)) throw new Error(`Craft profile overlay is missing ${scaffold.overlay}.`);
 		fs.cpSync(overlay, root, { recursive: true, force: true });
 		patchLaravelAppConfig(path.join(root, 'config', 'app.php'));
+		const mailConfig = path.join(root, 'config', 'mail.php');
+		const mail = fs.readFileSync(mailConfig, 'utf-8');
+		const testRecipient = "    'to' => ['address' => env('MAIL_TEST_TO_ADDRESS')],";
+		fs.writeFileSync(mailConfig, mail.replace("    'from' => [", `${testRecipient}\n\n    'from' => [`));
 		return true;
 	} finally {
 		if (temporaryRoot) fs.rmSync(temporaryRoot, { recursive: true, force: true });

@@ -5,7 +5,7 @@
 [![Node](https://img.shields.io/badge/Node-22%2B-green.svg)](https://nodejs.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
-An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready default; an explicitly warned Craft 6 alpha profile is also available for early scaffolding tests. Run `make create`, answer a few questions, and end up with a configured DDEV project — Tailwind CSS 4, TypeScript, Alpine.js, and the compatible integrations you selected.
+An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready default; an explicitly warned Craft 6 beta profile is also available for early scaffolding tests. Run `make create`, answer a few questions, and end up with a configured DDEV project — Tailwind CSS 4, TypeScript, Alpine.js, and the compatible integrations you selected.
 
 ## Contents
 
@@ -29,7 +29,7 @@ An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready d
 ## Features
 
 - **Interactive installer** — `make create` walks you through project name, timezone, language, admin credentials, plugin selection, hosting, and feature toggles with a modern TUI (review loop + per-section editing if you change your mind)
-- **Versioned application scaffolds** — choose stable Craft 5 or the experimental Craft 6 alpha/Laravel scaffold before project-specific questions
+- **Versioned application scaffolds** — choose stable Craft 5 or the experimental Craft 6 beta/Laravel scaffold before project-specific questions
 - **Auto-generated credentials** — Craft security key, app ID, and LR plugin IP salts generated locally, never committed
 - **Safe local analytics defaults** — optional country → city fallback uses only locations supported by every selected LR analytics manager
 - **Multi-hosting ready** — Servd, Craft Cloud, or self-hosted with plugin-level conditionals
@@ -319,9 +319,11 @@ Entry routing is handled by `_routerEntries.twig`, which resolves the most speci
 
 ## Environment variables
 
-The CLI generates `.env` from `cli/templates/env.example` on every run. For local changes, edit `.env` directly. For staging/production deployment, see [DEPLOYMENT.md](DEPLOYMENT.md).
+The CLI generates `.env` from the selected Craft profile’s environment template during setup. For local changes, edit `.env` directly. For staging/production deployment, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Craft's built-in settings use `CRAFT_*` env vars (`CRAFT_DEV_MODE`, `CRAFT_TIMEZONE`, `CRAFT_CP_TRIGGER`, `CRAFT_IS_SYSTEM_LIVE`, etc.) which Craft auto-reads into `GeneralConfig`. Project config values use `SYSTEM_*` env vars (`SYSTEM_NAME`, `SYSTEM_EMAIL`, etc.) referenced as `$VAR` in YAML. We don't re-read `CRAFT_*` vars in `general.php` — **one source of truth per setting**.
+On Craft 5, built-in settings use `CRAFT_*` env vars (`CRAFT_DEV_MODE`, `CRAFT_TIMEZONE`, `CRAFT_CP_TRIGGER`, `CRAFT_IS_SYSTEM_LIVE`, etc.) which Craft auto-reads into `GeneralConfig`. Project config values use `SYSTEM_*` env vars (`SYSTEM_NAME`, `SYSTEM_EMAIL`, etc.) referenced as `$VAR` in YAML. We don't re-read `CRAFT_*` vars in `general.php` — **one source of truth per setting**.
+
+On Craft 6, Laravel reads application and mail settings such as `APP_DEBUG` and `MAIL_FROM_ADDRESS`. The starter’s `config/craft/general.php` reads `CP_TRIGGER` and the other Craft configuration values from the beta profile’s environment template. Define custom routes in `routes/web.php`.
 
 The starter repository temporarily ignores its Craft 5 `config/project/` because it does not ship a fixed baseline. During `make create`, the CLI removes that starter-only rule before Craft generates the downstream project's configuration. Commit the generated project-config directory (`config/project/` on Craft 5, `config/craft/project/` on Craft 6) so schema changes are reproducible across environments.
 
@@ -331,11 +333,11 @@ Treat `.craft-starter.json` as generator-managed operational metadata, not as th
 
 ### Versioned Craft profiles
 
-Framework-specific assumptions live in `cli/config/craft-profiles.mjs`: Composer requirements, PHP compatibility, DDEV type/docroot, project paths, database/application environment keys, installer flags, core plugin handles, and command adapters. `make create` currently offers stable Craft 5 and an experimental Craft 6 alpha profile, with Craft 5 remaining the default.
+Framework-specific assumptions live in `cli/config/craft-profiles.mjs`: Composer requirements, PHP compatibility, DDEV type/docroot, project paths, database/application environment keys, installer flags, core plugin handles, and command adapters. `make create` currently offers stable Craft 5 and an experimental Craft 6 beta profile, with Craft 5 remaining the default.
 
 Project architecture and release stability are deliberately separate. The Craft 6 profile materializes the pinned official Laravel scaffold, then applies the starter's frontend/templates through a small profile overlay. Release channels select Composer constraints without duplicating that architecture. Legacy plugin and hosting registry entries are treated as Craft 5-only; entries must opt into another major through a `craft` map.
 
-Craft 6 is intentionally labelled **experimental** and requires a second confirmation. Its core scaffold is verified against PHP 8.5, MySQL 8.4, Craft's Laravel installer, native project-config services, Twig `vite()`, a production Vite build, and local HTTP/CP boot. Plugins, Redis automation, critical CSS, rebrand automation, Servd, and Craft Cloud are disabled for this profile until each integration explicitly declares and passes Craft 6 compatibility. Do not use the alpha profile for production projects.
+Craft 6 is intentionally labelled **experimental** and requires a second confirmation. Its core scaffold is verified against PHP 8.5, both MySQL 8.4 and PostgreSQL 18, Craft's Laravel installer, native project-config services, Twig `vite()`, a production Vite build, and local HTTP/CP boot. Plugins, Redis automation, critical CSS, rebrand automation, Servd, and Craft Cloud are disabled for this profile until each integration explicitly declares and passes Craft 6 compatibility. Do not use the beta profile for production projects.
 
 ## What `make create` does differently based on your choices
 

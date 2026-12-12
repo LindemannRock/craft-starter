@@ -53,13 +53,17 @@ describe('platform scaffold', () => {
 				relativePath === 'config/app.php' ? "<?php return [\n    'timezone' => 'UTC',\n];\n" : 'official\n',
 			);
 		}
+		write(scaffoldRoot, 'config/mail.php', "<?php return [\n    'from' => [],\n];\n");
+		write(scaffoldRoot, 'routes/web.php', '<?php // Laravel routes');
 		write(scaffoldRoot, 'bootstrap/app.php', '<?php return null;\n');
 
 		expect(applyPlatformScaffold({ craftProfile: profile, root, scaffoldRoot })).toBe(true);
 		expect(fs.readFileSync(path.join(root, 'resources/views/index.twig'), 'utf-8')).toBe('starter template\n');
 		expect(fs.readFileSync(path.join(root, 'public/index.php'), 'utf-8')).toBe('official\n');
 		expect(fs.readFileSync(path.join(root, 'lang/en/site.php'), 'utf-8')).toBe('translation\n');
-		expect(fs.existsSync(path.join(root, 'config/craft/routes.php'))).toBe(true);
+		expect(fs.existsSync(path.join(root, 'config/routes.php'))).toBe(false);
+		expect(fs.existsSync(path.join(root, 'routes/web.php'))).toBe(true);
+		expect(fs.readFileSync(path.join(root, 'config/mail.php'), 'utf-8')).toContain("env('MAIL_TEST_TO_ADDRESS')");
 		expect(fs.existsSync(path.join(root, 'config/craft/license.key'))).toBe(true);
 		expect(fs.existsSync(path.join(root, 'bootstrap.php'))).toBe(false);
 		expect(fs.readFileSync(path.join(root, 'vite.config.mjs'), 'utf-8')).toBe('overlay\n');

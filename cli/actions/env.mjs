@@ -76,9 +76,9 @@ export function generateEnvFile({
 	setUpdate(applicationEnv.url, siteUrlBase);
 	setUpdate(applicationEnv.locale, sites[0]?.language || project.language);
 
-	// Craft general config remains CRAFT_* based in both supported profiles.
+	// Apply the project timezone and the profile-specific control panel path.
 	setUpdate('CRAFT_TIMEZONE', project.timezone);
-	setUpdate('CRAFT_CP_TRIGGER', project.cpTrigger || 'cms');
+	setUpdate(applicationEnv.cpTrigger, project.cpTrigger || 'cms');
 
 	// Project Config and template variables.
 	setUpdate('SYSTEM_NAME', serializeEnvValue(siteName));
@@ -97,7 +97,7 @@ export function generateEnvFile({
 		setUpdate('VITE_DEV_SERVER_PUBLIC', `${siteUrlBase}:3000/`);
 		setUpdate('VITE_DEV_SERVER_INTERNAL', 'http://localhost:3000/');
 	}
-	setUpdate('CRAFT_TEST_TO_EMAIL_ADDRESS', serializeEnvValue(project.adminEmail));
+	setUpdate(mailEnv.testTo, serializeEnvValue(project.adminEmail));
 	updates[profile.env.database.driver] = database.craftDriver;
 	updates[profile.env.database.port] = database.craftPort;
 	updates[profile.env.database.schema] = database.craftSchema;

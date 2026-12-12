@@ -40,6 +40,8 @@ describe('Craft platform profiles', () => {
 
 	it('keeps release channels independent from project architecture', () => {
 		expect(craftManifestMetadata()).toEqual({ profile: 'craft5', major: 5, channel: 'stable' });
+		expect(resolveCraftRelease('craft6').channel).toBe('beta');
+		expect(craftManifestMetadata('craft6', 'alpha').channel).toBe('beta');
 		expect(resolveCraftRelease('craft5').channel).toBe('stable');
 		expect(() => resolveCraftRelease('craft5', 'alpha')).toThrow(/Unsupported Craft CMS 5 release channel/);
 	});
@@ -73,8 +75,8 @@ describe('Craft platform profiles', () => {
 		});
 		expect(profile.scaffold.copy).toContain('storage');
 		expect(profile.scaffold.cleanup).toContain('resources');
-		expect(composerConfigForCraftProfile(profile, 'alpha')).toMatchObject({
-			require: { 'craftcms/cms': '^6.0.0-alpha.16', 'laravel/framework': '^13.8' },
+		expect(composerConfigForCraftProfile(profile, 'beta')).toMatchObject({
+			require: { 'craftcms/cms': '^6.0.0-beta.4', 'laravel/framework': '^13.17' },
 			redis: null,
 		});
 	});

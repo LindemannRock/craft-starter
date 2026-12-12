@@ -129,6 +129,7 @@ export const CRAFT_PROFILES = Object.freeze({
 		}),
 		env: Object.freeze({
 			application: Object.freeze({
+				cpTrigger: 'CRAFT_CP_TRIGGER',
 				id: 'CRAFT_APP_ID',
 				key: 'CRAFT_SECURITY_KEY',
 				keyPrefix: '',
@@ -146,6 +147,7 @@ export const CRAFT_PROFILES = Object.freeze({
 				password: 'SMTP_PASSWORD',
 				scheme: 'SMTP_ENCRYPTION_METHOD',
 				useAuth: 'SMTP_USE_AUTH',
+				testTo: 'CRAFT_TEST_TO_EMAIL_ADDRESS',
 				fromAddress: 'SYSTEM_EMAIL',
 				fromName: 'SYSTEM_SENDER_NAME',
 				replyTo: 'SYSTEM_EMAIL_REPLY_TO',
@@ -202,18 +204,18 @@ export const CRAFT_PROFILES = Object.freeze({
 			favicons: false,
 		}),
 		release: Object.freeze({
-			defaultChannel: 'alpha',
+			defaultChannel: 'beta',
 			channels: Object.freeze({
-				alpha: Object.freeze({
-					label: 'Alpha (experimental)',
-					hint: 'Scaffolding tests only — not for production',
-					composerRequire: Object.freeze({'craftcms/cms': '^6.0.0-alpha.16'}),
+				beta: Object.freeze({
+					label: 'Beta (experimental)',
+					hint: 'Beta — scaffolding tests only',
+					composerRequire: Object.freeze({'craftcms/cms': '^6.0.0-beta.4'}),
 				}),
 			}),
 		}),
 		php: Object.freeze({
 			default: '8.5',
-			options: Object.freeze([{value: '8.5', label: '8.5', hint: 'Craft 6 alpha requirement'}]),
+			options: Object.freeze([{value: '8.5', label: '8.5', hint: 'Craft 6 beta requirement'}]),
 		}),
 		database: Object.freeze({
 			default: 'mysql',
@@ -245,7 +247,7 @@ export const CRAFT_PROFILES = Object.freeze({
 			docroot: 'public',
 			uploadDirs: Object.freeze(['public/assets', 'storage']),
 			databaseComments: Object.freeze([
-				'Craft 6 alpha profile options: MySQL 8.4 or PostgreSQL 18.',
+				'Craft 6 beta profile options: MySQL 8.4 or PostgreSQL 18.',
 				'Run `make create` again to select a different database engine.',
 			]),
 		}),
@@ -286,6 +288,7 @@ export const CRAFT_PROFILES = Object.freeze({
 			runtimeDirectories: Object.freeze([
 				'bootstrap/cache',
 				'storage/framework/cache/data',
+				'storage/framework/cache/locks',
 				'storage/framework/sessions',
 				'storage/framework/views',
 				'storage/inertia-devtools',
@@ -297,6 +300,7 @@ export const CRAFT_PROFILES = Object.freeze({
 		}),
 		env: Object.freeze({
 			application: Object.freeze({
+				cpTrigger: 'CP_TRIGGER',
 				id: null,
 				key: 'APP_KEY',
 				keyPrefix: 'base64:',
@@ -314,6 +318,7 @@ export const CRAFT_PROFILES = Object.freeze({
 				password: 'MAIL_PASSWORD',
 				scheme: 'MAIL_SCHEME',
 				useAuth: null,
+				testTo: 'MAIL_TEST_TO_ADDRESS',
 				fromAddress: 'MAIL_FROM_ADDRESS',
 				fromName: 'MAIL_FROM_NAME',
 				replyTo: null,
@@ -331,7 +336,7 @@ export const CRAFT_PROFILES = Object.freeze({
 		}),
 		composer: Object.freeze({
 			require: Object.freeze({
-				'laravel/framework': '^13.8',
+				'laravel/framework': '^13.17',
 				'laravel/tinker': '^3.0',
 			}),
 			requireDev: Object.freeze({}),
@@ -366,17 +371,17 @@ export const CRAFT_PROFILES = Object.freeze({
 		}),
 		scaffold: Object.freeze({
 			package: 'craftcms/craft',
-			version: '6.0.0-alpha.2',
+			version: '6.0.0-beta.1',
 			moves: Object.freeze([
 				Object.freeze(['templates', 'resources/views']),
 				Object.freeze(['web', 'public']),
 				Object.freeze(['translations', 'lang']),
-				Object.freeze(['config/routes.php', 'config/craft/routes.php']),
 				Object.freeze(['config/license.key', 'config/craft/license.key']),
 			]),
 			remove: Object.freeze([
 				'bootstrap.php',
 				'config/app.web.php',
+				'config/routes.php',
 				'config/general.php',
 				'config/vite.php',
 				'public/dist',
@@ -557,7 +562,10 @@ export function craftManifestMetadata(value = DEFAULT_CRAFT_PROFILE_ID, channel)
 
 export function resolveCraftRelease(value = DEFAULT_CRAFT_PROFILE_ID, channel) {
 	const profile = resolveCraftProfile(value);
-	const releaseChannel = channel || profile.release.defaultChannel;
+	// Earlier Craft 6 manifests recorded the former experimental channel.
+	const releaseChannel = profile.id === 'craft6' && channel === 'alpha'
+		? 'beta'
+		: channel || profile.release.defaultChannel;
 	const release = profile.release.channels[releaseChannel];
 	if (!release) {
 		throw new Error(

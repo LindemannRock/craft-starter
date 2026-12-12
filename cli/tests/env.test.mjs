@@ -144,7 +144,7 @@ describe('profile-aware environment generation', () => {
 				'APP_URL=',
 				'APP_LOCALE=',
 				'CRAFT_TIMEZONE=',
-				'CRAFT_CP_TRIGGER=',
+				'CP_TRIGGER=',
 				'SYSTEM_NAME=',
 				'DB_CONNECTION=',
 				'DB_PORT=',
@@ -154,7 +154,7 @@ describe('profile-aware environment generation', () => {
 				'PRIMARY_TRANSLATION_CATEGORY=',
 				'MAIL_FROM_ADDRESS=',
 				'MAIL_FROM_NAME=',
-				'CRAFT_TEST_TO_EMAIL_ADDRESS=',
+				'MAIL_TEST_TO_ADDRESS=',
 				'',
 			].join('\n'),
 		);
@@ -186,6 +186,8 @@ describe('profile-aware environment generation', () => {
 		expect(env).toContain('APP_NAME="Demo Site"');
 		expect(env).toContain('APP_URL=https://demo.ddev.site');
 		expect(env).toContain('DB_CONNECTION=mysql');
+		expect(env).toContain('CP_TRIGGER=cms');
+		expect(env).toContain('MAIL_TEST_TO_ADDRESS="admin@example.com"');
 		expect(env).toContain('MAIL_FROM_ADDRESS="hello@example.com"');
 		expect(env).not.toContain('CRAFT_APP_ID=');
 		expect(env).not.toContain('CRAFT_SECURITY_KEY=');

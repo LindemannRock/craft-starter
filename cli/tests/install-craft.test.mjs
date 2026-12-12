@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {installCraft} from '../scripts/install-craft.mjs';
 
 const manifest = {
-	craft: {profile: 'craft6', channel: 'alpha'},
+	craft: {profile: 'craft6', channel: 'beta'},
 	project: {
 		name: 'demo',
 		description: 'Demo Site',
