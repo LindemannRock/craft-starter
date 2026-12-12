@@ -107,7 +107,7 @@ describe('Redis infrastructure steps', () => {
 		const steps = buildRedisEnableSteps({ addonInstalled: true, packageInstalled: false });
 		expect(steps.map((step) => step.cmd)).toEqual([
 			'ddev start',
-			'ddev composer require yiisoft/yii2-redis:^2.1.2 --no-interaction',
+			'ddev composer require yiisoft/yii2-redis:^2.1.3 --no-interaction',
 		]);
 	});
 

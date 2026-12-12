@@ -9,10 +9,10 @@
 		}
 	],
 	"require": {
-		"craftcms/cms": "^5.11.5",
-		"craftcms/ckeditor": "^5.9.0",
+		"craftcms/cms": "^5.12.6",
+		"craftcms/ckeditor": "^5.11.2",
 		"nystudio107/craft-vite": "^5.0.2",
-		"vlucas/phpdotenv": "^5.7.0"
+		"vlucas/phpdotenv": "^5.8.1"
 	},
 	"require-dev": {
 		"craftcms/generator": "^2.2.0",

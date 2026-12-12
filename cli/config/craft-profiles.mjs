@@ -29,7 +29,7 @@ export const CRAFT_PROFILES = Object.freeze({
 			channels: Object.freeze({
 				stable: Object.freeze({
 					label: 'Stable',
-					composerRequire: Object.freeze({'craftcms/cms': '^5.11.5'}),
+					composerRequire: Object.freeze({'craftcms/cms': '^5.12.6'}),
 				}),
 			}),
 		}),
@@ -165,15 +165,15 @@ export const CRAFT_PROFILES = Object.freeze({
 		}),
 		composer: Object.freeze({
 			require: Object.freeze({
-				'craftcms/ckeditor': '^5.9.0',
+				'craftcms/ckeditor': '^5.11.2',
 				'nystudio107/craft-vite': '^5.0.2',
-				'vlucas/phpdotenv': '^5.7.0',
+				'vlucas/phpdotenv': '^5.8.1',
 			}),
 			requireDev: Object.freeze({
 				'craftcms/generator': '^2.2.0',
 				'yiisoft/yii2-shell': '^2.0.6',
 			}),
-			redis: Object.freeze({name: 'yiisoft/yii2-redis', version: '^2.1.2'}),
+			redis: Object.freeze({name: 'yiisoft/yii2-redis', version: '^2.1.3'}),
 			project: Object.freeze({
 				autoload: Object.freeze({psr4: Object.freeze({'modules\\': 'modules/'})}),
 				autoloadDev: null,
