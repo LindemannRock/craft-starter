@@ -52,7 +52,7 @@ export const LR_PLUGINS = [
 	{
 		value: 'lindemannrock/craft-formie-paragraph-field',
 		handle: 'formie-paragraph-field',
-		version: '^3.6.0',
+		version: '^4.0.0',
 		label: 'Formie Paragraph',
 		hint: 'Multi-line paragraph field for Formie',
 		config: null,
