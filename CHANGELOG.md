@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.16.0](https://github.com/LindemannRock/craft-starter/compare/v5.15.3...v5.16.0) - 2026-12-17
+
+
+### Added
+
+* **cli:** package Craft tooling and protect project upgrades ([858a875](https://github.com/LindemannRock/craft-starter/commit/858a8755bcf236bfe1848dcb9ed14417857b7394))
+* **cli:** update experimental Craft 6 scaffold to beta ([60dcb53](https://github.com/LindemannRock/craft-starter/commit/60dcb5345f9fe699a56add71f2aa8f45164c5b45))
+
+
+### Fixed
+
+* **cli:** verify installed pins, lockfiles and sync before project changes ([8a780ef](https://github.com/LindemannRock/craft-starter/commit/8a780ef2b56aaf5fe9940a06e2b8039eced9de3f))
+* **registry:** use Formie 4 compatible Paragraph field ([2ebcbfa](https://github.com/LindemannRock/craft-starter/commit/2ebcbfa0fc5661174a1805623115567962cd383d))
+
 ## [5.15.3](https://github.com/LindemannRock/craft-starter/compare/v5.15.2...v5.15.3) - 2026-10-13
 
 
