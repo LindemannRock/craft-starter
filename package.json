@@ -23,13 +23,13 @@
 	"private": true,
 	"license": "MIT",
 	"engines": {
-		"node": ">=22.0.0",
+		"node": "^22.13.0 || >=24",
 		"npm": ">=10.0.0"
 	},
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
-		"update": "npm-check --update"
+		"update": "npm-check --update --ignore @lindemannrock/craft-cli"
 	},
 	"devDependencies": {
 		"@destination/prettier-plugin-twig": "^2.0.0",

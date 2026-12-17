@@ -55,7 +55,7 @@ const SIZES = {
  */
 function discoverSites() {
 	if (!env) {
-		console.error('No .env file found. Run make create first.');
+		console.error('No .env file found. Restore local settings or run make init-env.');
 		process.exit(1);
 	}
 	const sites = [];

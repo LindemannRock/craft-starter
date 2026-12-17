@@ -19,14 +19,13 @@
 
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { CLI_DIR, SOURCE_CHECKOUT, TEMPLATE_DIR } from '../paths.mjs';
+import { CONFIG_FILE, saveProjectPlugins } from '../config/project.mjs';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { LR_PLUGINS, THIRD_PARTY_PLUGINS } from '../config/plugins.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PLUGINS_FILE = path.join(__dirname, '../config/plugins.mjs');
-const TEMPLATES_DIR = path.join(__dirname, '..', 'templates', 'plugins');
+const PLUGINS_FILE = path.join(CLI_DIR, 'config/plugins.mjs');
 
 p.intro(pc.bgCyan(pc.black(' Remove Plugin from Registry ')));
 
@@ -68,7 +67,7 @@ p.note(
 		`${pc.bold('Handle')}   ${target.handle}`,
 		`${pc.bold('Label')}    ${target.label}`,
 		`${pc.bold('List')}     ${target.listLabel}`,
-		target.config ? `${pc.bold('Config')}   cli/templates/plugins/${target.config}` : '',
+		target.config ? `${pc.bold('Config')}   ${path.relative(process.cwd(), TEMPLATE_DIR)}/${target.config}` : '',
 	].filter(Boolean).join('\n'),
 	'Remove this plugin?',
 );
@@ -79,6 +78,12 @@ const confirm = await p.confirm({
 });
 if (p.isCancel(confirm) || !confirm) {
 	p.outro('Cancelled.');
+	process.exit(0);
+}
+
+if (!SOURCE_CHECKOUT) {
+	saveProjectPlugins({ [target.value]: false });
+	p.outro(pc.green(`Disabled ${target.value} in ${CONFIG_FILE}.`));
 	process.exit(0);
 }
 
@@ -107,15 +112,15 @@ p.log.success(`Removed ${target.value} from plugins.mjs`);
 
 // Offer to delete the config template if one exists
 if (target.config) {
-	const templatePath = path.join(TEMPLATES_DIR, target.config);
+	const templatePath = path.join(TEMPLATE_DIR, target.config);
 	if (fs.existsSync(templatePath)) {
 		const deleteTemplate = await p.confirm({
-			message: `Also delete cli/templates/plugins/${target.config}?`,
+			message: `Also delete ${path.relative(process.cwd(), TEMPLATE_DIR)}/${target.config}?`,
 			initialValue: true,
 		});
 		if (!p.isCancel(deleteTemplate) && deleteTemplate) {
 			fs.rmSync(templatePath);
-			p.log.success(`Deleted cli/templates/plugins/${target.config}`);
+			p.log.success(`Deleted ${path.relative(process.cwd(), TEMPLATE_DIR)}/${target.config}`);
 		}
 	}
 }

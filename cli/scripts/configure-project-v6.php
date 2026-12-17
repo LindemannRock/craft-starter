@@ -17,7 +17,8 @@ use CraftCms\Cms\Site\Sites;
 use CraftCms\Cms\Support\Str;
 use Illuminate\Contracts\Console\Kernel;
 
-$root = dirname(__DIR__, 2);
+$sitesConfig = require __DIR__ . '/pending-sites.php';
+$root = getcwd();
 require $root . '/vendor/autoload.php';
 
 /** @var \Illuminate\Foundation\Application $app */
@@ -32,49 +33,40 @@ $projectConfig->set('system.name', '$SYSTEM_NAME');
 $projectConfig->set('system.timeZone', '$CRAFT_TIMEZONE');
 echo "Set edition to Pro and timezone to \$CRAFT_TIMEZONE\n";
 
-$sitesJsonPath = $root . '/cli/tmp/sites.json';
-if (file_exists($sitesJsonPath)) {
-    /** @var list<array{handle:string, language:string}> $sitesConfig */
-    $sitesConfig = json_decode((string) file_get_contents($sitesJsonPath), true, flags: JSON_THROW_ON_ERROR);
-    /** @var Sites $sites */
-    $sites = $app->make(Sites::class);
-    /** @var SiteGroups $siteGroups */
-    $siteGroups = $app->make(SiteGroups::class);
-    $defaultSite = $sites->getAllSites()->first();
-    $defaultGroupUid = $defaultSite ? $siteGroups->getGroupById($defaultSite->groupId)?->uid : null;
+/** @var Sites $sites */
+$sites = $app->make(Sites::class);
+/** @var SiteGroups $siteGroups */
+$siteGroups = $app->make(SiteGroups::class);
+$defaultSite = $sites->getAllSites()->first();
+$defaultGroupUid = $defaultSite ? $siteGroups->getGroupById($defaultSite->groupId)?->uid : null;
 
-    foreach ($sitesConfig as $index => $siteData) {
-        $handle = $siteData['handle'];
-        $language = $siteData['language'];
-        $handleUpper = strtoupper($handle);
-        $existing = $sites->getSiteByHandle($handle);
-        $uid = $index === 0 && $defaultSite
-            ? $defaultSite->uid
-            : ($existing?->uid ?? Str::uuid()->toString());
+foreach ($sitesConfig as $index => $siteData) {
+    $handle = $siteData['handle'];
+    $language = $siteData['language'];
+    $handleUpper = strtoupper($handle);
+    $existing = $sites->getSiteByHandle($handle);
+    $uid = $index === 0 && $defaultSite
+        ? $defaultSite->uid
+        : ($existing?->uid ?? Str::uuid()->toString());
 
-        $projectConfig->set("sites.{$uid}", [
-            'handle' => $handle,
-            'language' => $language,
-            'name' => "\$PRIMARY_SITE_NAME_{$handleUpper}",
-            'baseUrl' => "\$PRIMARY_SITE_URL_{$handleUpper}",
-            'hasUrls' => true,
-            'primary' => $index === 0,
-            'enabled' => true,
-            'siteGroup' => $defaultGroupUid,
-            'sortOrder' => $index + 1,
-        ]);
-        echo ($existing || ($index === 0 && $defaultSite) ? 'Updated' : 'Created')
-            . " site: {$handle} ({$language})\n";
-    }
-
-    echo 'Multi-site configuration complete (' . count($sitesConfig) . ")\n";
+    $projectConfig->set("sites.{$uid}", [
+        'handle' => $handle,
+        'language' => $language,
+        'name' => "\$PRIMARY_SITE_NAME_{$handleUpper}",
+        'baseUrl' => "\$PRIMARY_SITE_URL_{$handleUpper}",
+        'hasUrls' => true,
+        'primary' => $index === 0,
+        'enabled' => true,
+        'siteGroup' => $defaultGroupUid,
+        'sortOrder' => $index + 1,
+    ]);
+    echo ($existing || ($index === 0 && $defaultSite) ? 'Updated' : 'Created')
+        . " site: {$handle} ({$language})\n";
 }
+
+echo 'Multi-site configuration complete (' . count($sitesConfig) . ")\n";
 
 $projectConfig->saveModifiedConfigData();
 $projectConfig->writeYamlFiles(true);
-
-if (file_exists($sitesJsonPath)) {
-    unlink($sitesJsonPath);
-}
 
 echo "Project config updated successfully.\n";

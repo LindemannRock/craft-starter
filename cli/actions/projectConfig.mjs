@@ -15,6 +15,7 @@
  * @license MIT
  */
 
+import {readSetupManifest, writeSetupManifest} from './setupManifest.mjs';
 import { run } from '../utils/run.mjs';
 import { resolveCraftProfile } from '../config/craft-profiles.mjs';
 
@@ -30,8 +31,13 @@ import { resolveCraftProfile } from '../config/craft-profiles.mjs';
  *
  */
 export async function configureProject({ craftProfile } = {}) {
+	const manifest = readSetupManifest();
+	if (manifest?.status !== 'pending' || manifest.stage === 'preparing' || !manifest.sites?.length) {
+		throw new Error('Restore a pending setup manifest with site information before configuration.');
+	}
 	const profile = resolveCraftProfile(craftProfile);
 	await run(`ddev exec ${profile.commands.projectConfigurator.join(' ')}`);
+	writeSetupManifest({...manifest, stage: 'configured'});
 }
 
 export const configureEmailTransport = configureProject;

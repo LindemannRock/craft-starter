@@ -8,54 +8,26 @@
  * @license MIT
  */
 
-import fs from 'fs';
-import path from 'path';
-import {execSync} from 'child_process';
-import {ROOT} from '../paths.mjs';
-import {run} from '../utils/run.mjs';
+import {spawnSync} from 'child_process';
+import {ROOT, DDEV_CLI_DIR} from '../paths.mjs';
 import {activatePlugins} from './plugins.mjs';
 import {configureProject} from './projectConfig.mjs';
-import {craftProjectPath, resolveCraftProfile} from '../config/craft-profiles.mjs';
-import {shellEscape} from '../utils/validate.mjs';
+import {resolveCraftProfile} from '../config/craft-profiles.mjs';
 
-/**
- * Returns true if Craft is already installed (has a schemaVersion in project config).
- *
- */
-function isCraftInstalled(craftProfile) {
+export function installationState(craftProfile, run = spawnSync) {
 	const profile = resolveCraftProfile(craftProfile);
-	try {
-		const out = execSync(`ddev exec ${profile.commands.schemaVersion.join(' ')}`, {
-			cwd: ROOT,
-			stdio: ['ignore', 'pipe', 'ignore'],
-		})
-			.toString()
-			.trim();
-		return /\d+\./.test(out);
-	} catch {
-		return false;
-	}
+	const result = run('ddev', ['exec', '--raw', '--', 'php', DDEV_CLI_DIR + '/scripts/install-state.php', String(profile.major)],
+		{cwd: ROOT, encoding: 'utf8', timeout: 60000});
+	const match = result.stdout?.match(/^CRAFT_INSTALL_STATE=(empty|installed)$/m);
+	if (result.status !== 0 || !match) throw new Error('Cannot confirm database state. Check Craft, database access and table contents. Installation stopped.');
+	return match[1];
 }
 
-/**
- * Remove generated install artifacts before dependencies are resolved inside
- * DDEV. In particular, a host-created node_modules directory can contain
- * native packages for macOS that npm will otherwise reuse in Linux.
- */
-export function cleanInstallArtifacts({root = ROOT, craftProfile} = {}) {
-	const profile = resolveCraftProfile(craftProfile);
-	const projectDir = craftProjectPath(root, 'projectConfig', profile);
-
-	if (fs.existsSync(projectDir)) {
-		fs.rmSync(projectDir, {recursive: true});
-	}
-
-	for (const artifact of ['composer.lock', 'package-lock.json', 'vendor', 'node_modules']) {
-		const artifactPath = path.join(root, artifact);
-		if (fs.existsSync(artifactPath)) {
-			fs.rmSync(artifactPath, {recursive: true});
-		}
-	}
+// Never construct a shell command or echo DDEV output containing credentials.
+export function runCraftInstaller(args, run = spawnSync) {
+	const result = run('ddev', ['exec', '--raw', '--', ...args], {cwd: ROOT, stdio: 'ignore'});
+	if (result.status !== 0) throw new Error('Craft installation failed. Review local application logs. Installer output was withheld to protect credentials.');
+	return 0;
 }
 
 export function buildInstallSteps({project, selectedLr, selectedTp, selectedHosting, useRedisCache, craftProfile}) {
@@ -68,14 +40,7 @@ export function buildInstallSteps({project, selectedLr, selectedTp, selectedHost
 		...selectedHosting.packages.filter((plugin) => plugin.handle),
 	];
 
-	const steps = [
-		// Clear stale artifacts from previous runs BEFORE ddev start.
-		// The .env file is already written by generateEnvFile() in the orchestrator.
-		{
-			msg: 'Cleaning stale artifacts',
-			fn: () => cleanInstallArtifacts({craftProfile: profile}),
-		},
-	];
+	const steps = [];
 
 	// Install the Redis DDEV addon BEFORE ddev start so the Redis container boots with the project
 	if (useRedisCache) {
@@ -84,7 +49,7 @@ export function buildInstallSteps({project, selectedLr, selectedTp, selectedHost
 
 	steps.push(
 		{msg: 'Starting DDEV environment', cmd: 'ddev start'},
-		{msg: 'Installing PHP dependencies', cmd: 'ddev composer install --no-interaction --quiet'},
+		{msg: 'Installing PHP dependencies', cmd: 'ddev composer install --no-interaction'},
 		{
 			msg: 'Installing Node dependencies',
 			cmd: 'ddev exec -- npm install --include=optional --legacy-peer-deps --silent',
@@ -92,8 +57,8 @@ export function buildInstallSteps({project, selectedLr, selectedTp, selectedHost
 		{
 			msg: 'Installing Craft CMS',
 			fn: async () => {
-				if (isCraftInstalled(profile)) return 'skipped';
-				await run(buildCraftInstallCommand(project, {craftProfile: profile}));
+				if (installationState(profile) === 'installed') return 'skipped';
+				runCraftInstaller(buildCraftInstallArgs(project, {craftProfile: profile}));
 			},
 		},
 		{
@@ -112,12 +77,6 @@ export function buildInstallSteps({project, selectedLr, selectedTp, selectedHost
 	);
 
 	return steps;
-}
-
-export function buildCraftInstallCommand(project, {craftProfile} = {}) {
-	return ['ddev', 'exec', ...buildCraftInstallArgs(project, {craftProfile})]
-		.map((argument) => shellEscape(argument))
-		.join(' ');
 }
 
 export function buildCraftInstallArgs(project, {craftProfile} = {}) {

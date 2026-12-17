@@ -7,6 +7,8 @@
 
 An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready default; an explicitly warned Craft 6 beta profile is also available for early scaffolding tests. Run `make create`, answer a few questions, and end up with a configured DDEV project — Tailwind CSS 4, TypeScript, Alpine.js, and the compatible integrations you selected.
 
+> Use Craft 5 for new projects. The pinned Craft 6 beta.4 currently fails Composer advisory checks for its required GraphQL dependency. The experimental preflight stops before scaffolding. Keep the checks enabled until a compatible release is available.
+
 ## Contents
 
 - [Features](#features)
@@ -34,7 +36,7 @@ An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready d
 - **Safe local analytics defaults** — optional country → city fallback uses only locations supported by every selected LR analytics manager
 - **Multi-hosting ready** — Servd, Craft Cloud, or self-hosted with plugin-level conditionals
 - **Email transport configured automatically** — Postmark, SMTP (Servd SMTP, Mailgun, etc.), or Mailpit as a safe dev default; written to project config so the CP shows the right value and Servd's sendmail alert never fires
-- **Database choice** — MySQL 8.0 by default, with PostgreSQL 18 or 16 available during `make create`
+- **Database choice** — MySQL 8.4 by default, with MySQL 8.0 or PostgreSQL 18, 17 or 16 available during `make create`
 - **Redis opt-in** — cache + optional sessions. Adds `ddev/ddev-redis` addon + `yii2-redis` package, env-var-gated components in `app.php` (DB 0 for cache, DB 1 for sessions). Each Redis feature prompted separately
 - **Critical CSS opt-in** — slow builds (Chromium-based) are off by default; `make build` is fast, `make build-critical` generates above-the-fold CSS when you need it. Declining removes `rollup-plugin-critical` + ~20 Chromium apt packages from DDEV
 - **Build artifact choice** — choose whether `web/dist/` is committed for hosts without a build step, or ignored when CI/hosting builds assets
@@ -51,7 +53,7 @@ An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready d
 
 - [Docker](https://www.docker.com)
 - [DDEV](https://ddev.com) 1.25+
-- Node 22+ and npm 10+ (for running the CLI outside DDEV — DDEV provides Node internally for the project itself)
+- Node 22.13+ on the 22 line or Node 24+, and npm 10+ (for running the CLI outside DDEV — DDEV provides Node internally for the project itself)
 - Composer 2 (only required on the host when selecting the experimental Craft 6 profile, so the pinned official scaffold can be materialized)
 
 ### Optional
@@ -63,8 +65,10 @@ An opinionated, interactive Craft CMS starter. Craft 5 is the production-ready d
 ## Quick Start
 
 ```bash
-git clone git@github.com:LindemannRock/craft-starter.git my-project
-cd my-project
+git clone https://github.com/LindemannRock/craft-starter.git
+cd craft-starter
+make export DEST=../my-project
+cd ../my-project
 make create
 ```
 
@@ -82,6 +86,28 @@ make create
 10. Build the frontend and mark the resumable setup manifest complete
 
 When it finishes you'll see the site URL, CP URL, login, and a hint about which commands to run next (`make start`, `make build`, `make build-critical` if enabled).
+
+### Using the packaged CLI
+
+Run `make export` in the starter source checkout. Choose a new destination directory. The export copies the project files and gives the site its own Makefile and `craft-starter.config.json`. The `@lindemannrock/craft-cli` package supplies the standard Make targets, registry and setup templates. Add custom targets to the project Makefile.
+
+By default the export bundles a local npm archive under `.craft-starter/` for testing before publication. Commit that archive with the project while its dependency uses `file:`. Once a CLI version is available on npm, use `make export DEST=../my-project CLI_VERSION=1.0.0` with the published version to pin it directly. A fresh checkout uses npm to bootstrap the pinned CLI. After installation you can also run `npx craft-cli help`.
+
+Run `make update-cli` in a running DDEV project to select a compatible published release within the installed major. Use `make update-cli CLI_VERSION=1.0.1` for a specific release (add `ALLOW_MAJOR=1` after reviewing a major migration) or `make update-cli CLI_VERSION=file:.craft-starter/next.tgz` for a local package archive. Review and commit `package.json` and `package-lock.json`. An update supplies the new commands and defaults. The project owns its generated Twig templates, installed Composer dependencies and Craft configuration.
+
+In the maintainer checkout, `make registry` edits the shared defaults. In an exported project it edits the local plugin catalog. Each entry in `craft-starter.config.json` is keyed by Composer package name. Supply just the fields you want to override, set a package to `false` to hide it, or provide a handle, label and version to add a plugin.
+
+```json
+{
+  "plugins": {
+    "verbb/formie": { "version": "^4.5.0" },
+    "studioespresso/craft-scout": false,
+    "agency/craft-bookings": { "handle": "bookings", "label": "Bookings", "version": "^2.0" }
+  }
+}
+```
+
+Project plugin templates in `.craft-starter/plugins/` take precedence over the bundled defaults. Commit project overrides and the generated `.craft-starter.json` setup manifest alongside the lockfiles.
 
 ## Make commands
 
@@ -102,7 +128,7 @@ Run `make` (or `make help`) with no arguments to see a grouped, color-coded list
 
 | Command               | Alias | Description                                                                                                                            |
 | --------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `make test`           |       | Run CLI unit tests (vitest — no DDEV needed)                                                                                           |
+| `make test`           |       | Run CLI tests in the source checkout                                                                                           |
 | `make build`          |       | Production build (fast — skips critical CSS)                                                                                           |
 | `make build-critical` |       | Production build + critical CSS (slow — spawns Chromium per page). Only available if you opted in to critical CSS during `make create` |
 | `make favicons`       |       | Generate favicons from `src/img/favicon.svg`                                                                                           |
@@ -128,7 +154,7 @@ Three commands open interactive pickers so you don't have to remember sub-target
 | `make update`         | Interactive picker — Craft / Composer / Frontend / CLI / All                                          |
 | `make registry`       | Maintain the plugin list offered by `make create` (check / update / add / remove / fetch)             |
 | `make db`             | Database picker — pull from Servd / export / import                                                   |
-| `make verify`         | Scan `.env` for unfilled `# TODO:` placeholders (run before deploy)                                   |
+| `make verify`         | Check required environment keys and unresolved TODO placeholders                                   |
 | `make php-version`    | Set PHP version across `.ddev/config.yaml` + `composer.json` (8.2–8.5; interactive, or `VERSION=8.5`) |
 | `make reindex-search` | Rebuild the search index                                                                              |
 
@@ -139,7 +165,7 @@ Three commands open interactive pickers so you don't have to remember sub-target
 | `make update-craft`    | `craft update all` — Craft CMS + plugins via Craft's updater   |
 | `make update-composer` | `composer update` — latest matching versions                   |
 | `make update-npm`      | Frontend packages in project `node_modules/` (via `npm-check`) |
-| `make update-cli`      | CLI scaffolding packages in `cli/node_modules/`                |
+| `make update-cli`      | Update the project CLI (source checkout updates CLI tooling)                |
 
 Tip: pick "Craft CMS + plugins" in the picker to see a checklist of available updates (Craft + each plugin) — uncheck anything you want to skip. Selecting all runs `craft update all`; partial selections run `craft update <handle>` for each chosen package.
 
@@ -163,18 +189,46 @@ Tip: pick "Craft CMS + plugins" in the picker to see a checklist of available up
 
 The `db-export` picker asks whether it's a disposable working dump (`.sql.gz`, git-ignored) or a seed DB (`.sql.gzip`, committed) and sets the extension accordingly.
 
+### DDEV filesystem settings
+
+New sites inherit the developer’s DDEV performance mode. Keep the default during setup or run `make settings` to choose Mutagen or direct mounts on this machine. Automatic removes the local override and respects shared project settings. The CLI stores personal choices in the gitignored `.ddev/config.local.yaml`. Check for pending changes before restarting DDEV after a switch.
+
+DDEV resolves `upload_dirs` from `web/` on Craft 5 and `public/` on Craft 6. The starter puts `assets` first as the default target for `ddev import-files`. Under Mutagen, DDEV mounts these directories directly.
+
+| Path relative to the document root | Purpose |
+| --- | --- |
+| `assets` | Uploaded files. Adjust to match the project’s asset filesystem. |
+| `cpresources` on Craft 5 or `vendor` on Craft 6 | Published control panel resources |
+| `../vendor` and `../node_modules` | Dependencies installed inside DDEV |
+| `../storage/logs` and `../storage/backups` | Logs and database backups |
+
+File imports can replace the contents of the selected directory. Never target dependencies, control panel resources, logs or backups. Run Composer and npm installs inside DDEV so native dependencies match the container. Keep custom paths when reviewing an existing site. Updating the CLI leaves existing DDEV settings alone. After changing `upload_dirs` on a Mutagen project, check both sides for outstanding changes and back them up before resetting the sync volume. See [DDEV performance guidance](https://docs.ddev.com/en/stable/users/install/performance/).
+
 ### Repair and troubleshooting
 
-`make repair` opens a picker with four focused recovery operations:
+| Command | Checks |
+| --- | --- |
+| `make doctor` | DDEV, sync, dependencies, PHP compatibility, Craft database access, project config, runtime permissions and Vite |
+| `make doctor-ddev` | DDEV and sync status, active starter mounts and host–container dependency file checksums |
+| `make doctor-sync` | Detailed session status and DDEV Mutagen diagnostics when active |
+| `make settings` | Change the local filesystem preference |
+
+The full check reports the running PHP and database patch versions. It boots Craft in the web container and runs a read-only database query. It compares loaded and external Project Config when available. Application boot can write caches and logs. It checks the starter’s Vite client on port 3000 and accepts an offline server when a production manifest is available. Use `make doctor-ddev` to skip the Craft bootstrap.
+
+Doctor commands report errors with a nonzero exit code. Recommendations alone do not fail checks. Review local overrides before changing shared paths. Keep using `make verify` to check environment placeholders before deployment.
+
+`make repair` opens a picker with focused recovery operations.
 
 | Option                  | Description                                                                                                           |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Reinstall dependencies  | Delete `vendor/` + `node_modules/`, clear package caches, and reinstall from lockfiles                                |
+| Review recommendations | Run the checks, choose one suggested command and confirm before making changes. Review project YAML and back up the local database before applying migrations. |
+| Filesystem sync | Diagnose, change preferences, flush changes, or confirm a Mutagen volume reset and restart. A reset can discard unsynced container changes. |
+| Reinstall dependencies  | Check sync and lockfiles before Composer install and npm ci. npm replaces node_modules                                |
 | Clear logs              | Delete local Craft log files                                                                                          |
 | Stop stuck Vite process | Stop the Vite process inside DDEV                                                                                     |
 | Rebuild local runtime   | Recreate DDEV/database, dependencies, build output, and runtime caches while preserving project source and definition |
 
-Running `make create` while `.env` exists offers **Reinstall existing project** or **Full reset and create again**. A failed creation is recorded as pending and the first option becomes **Resume setup**. This keeps project recreation inside the setup workflow rather than exposing a second ambiguous reset command.
+Run `make create` only on a fresh export before editing application files or installing packages. Use `make init-env` on a clone missing local settings and restore team secrets before `make install`. This also resumes a pending installation after scaffolding. If scaffolding itself failed, preserve the directory and retry in a new export. See [migration and rollback steps](cli/README.md#migrating-a-copied-cli).
 
 ### Starter maintenance
 
@@ -192,18 +246,7 @@ This flag is stored only in that clone's `.git/config`; it is never committed, p
 
 #### Using a downloaded ZIP
 
-A ZIP has no Git history, so there is no committed scaffold for `make reset` to restore. This does not prevent ordinary project use: `make create`, `make install`, and `make repair` continue to be the relevant commands.
-
-If the ZIP is intended for developing or maintaining a custom starter, create the baseline **before** running `make create`:
-
-```bash
-git init
-git add .
-git commit -m "chore: initial starter baseline"
-git config --local craft-starter.maintenance true
-```
-
-`make reset` will then restore that commit—not the LindemannRock upstream version—after its normal confirmation. A fork that has already committed a generated client project should not enable this command unless that committed state is intentionally its starter baseline.
+Use a Git checkout of this repository for `make export`. It uses the tracked files as the scaffold. A ZIP of an already exported starter can run `make create` if it includes all hidden files and its original archive.
 
 ## After `make create`
 
@@ -222,10 +265,9 @@ Most project configuration is handled automatically. A few things are still manu
 
 ```
 craft-starter/
-├── cli/                   Interactive installer (Node ESM — prompts, actions,
-│   │                      scripts, tests, templates)
-│   └── templates/         Source files: env.example, plugin configs, translations,
-│                          rebrand assets, critical-CSS variants
+├── craft-starter.config.json  Project plugin overrides
+├── .craft-starter.json        Generated setup manifest
+├── package.json               Frontend dependencies and CLI version
 ├── config/                Craft config (app.php, app.web.php, general.php, vite.php, routes.php)
 ├── src/                   Frontend: css, js, brand, cp, fonts, icons, img
 ├── storage/               Craft runtime (own .gitignore — only rebrand/ committed)
@@ -233,7 +275,6 @@ craft-starter/
 ├── translations/          Per-locale site translations (scaffolded per site)
 ├── web/                   Public web root
 ├── .ddev/                 DDEV config + custom commands
-├── .github/               release-please workflow
 ├── Makefile               DX entry point (run make help)
 └── DEPLOYMENT.md          Per-environment config reference
 ```
@@ -241,7 +282,7 @@ craft-starter/
 ## Stack
 
 - **[Craft CMS 5.11+](https://craftcms.com)** — Content management system
-- **[DDEV](https://ddev.com)** — Local development environment (nginx-fpm, PHP 8.3 by default with 8.2–8.5 available, MySQL 8.0 or PostgreSQL 18/16)
+- **[DDEV](https://ddev.com)** — Local development environment (nginx-fpm, PHP 8.5 by default with 8.2–8.5 available for Craft 5, MySQL 8.4 or 8.0, PostgreSQL 18/17/16)
 - **[Vite 8](https://vitejs.dev)** — Rolldown-powered frontend build tool with HMR
 - **[Tailwind CSS 4](https://tailwindcss.com)** — Utility-first CSS (CSS-first, no config file)
 - **[Alpine.js 3](https://alpinejs.dev)** — Reactive UI
@@ -337,7 +378,7 @@ Framework-specific assumptions live in `cli/config/craft-profiles.mjs`: Composer
 
 Project architecture and release stability are deliberately separate. The Craft 6 profile materializes the pinned official Laravel scaffold, then applies the starter's frontend/templates through a small profile overlay. Release channels select Composer constraints without duplicating that architecture. Legacy plugin and hosting registry entries are treated as Craft 5-only; entries must opt into another major through a `craft` map.
 
-Craft 6 is intentionally labelled **experimental** and requires a second confirmation. Its core scaffold is verified against PHP 8.5, both MySQL 8.4 and PostgreSQL 18, Craft's Laravel installer, native project-config services, Twig `vite()`, a production Vite build, and local HTTP/CP boot. Plugins, Redis automation, critical CSS, rebrand automation, Servd, and Craft Cloud are disabled for this profile until each integration explicitly declares and passes Craft 6 compatibility. Do not use the beta profile for production projects.
+Craft 6 is intentionally labelled **experimental** and requires a second confirmation. Its database menu is unverified on the pinned beta. Recheck PHP 8.5, both MySQL choices, PostgreSQL 16–18, Project Config, the production Vite build, and HTTP and control panel access after the Composer block clears. Plugins, Redis automation, critical CSS, rebrand automation, Servd, and Craft Cloud are disabled for this profile until each integration explicitly declares and passes Craft 6 compatibility. Do not use the beta profile for production projects.
 
 ## What `make create` does differently based on your choices
 
@@ -345,10 +386,9 @@ The installer tailors the project to your selections so you don't end up with de
 
 ### Critical CSS
 
-- **Opted in** → `rollup-plugin-critical` kept in `package.json`, ~20 Chromium apt packages added to `.ddev/config.yaml`, `.ddev/config.m1.yaml` present (native Chromium on Apple Silicon), full `critical-css.twig` partial with Nginx SSI + cookie logic, `GENERATE_CRITICAL_CSS=true` in `.env`, `make build-critical` works
+- **Opted in** → `rollup-plugin-critical` kept in `package.json`, ~20 Chromium apt packages added to `.ddev/config.yaml`, `.ddev/config.chromium.yaml` present (applies on every architecture), full `critical-css.twig` partial with Nginx SSI + cookie logic, `GENERATE_CRITICAL_CSS=true` in `.env`, `make build-critical` works
 - **Declined** → all of the above stripped. `make build` is the fast path; `make build-critical` refuses with a clear re-enable message
 - **Craft Cloud** → automatically disabled because its edge does not execute the Nginx SSI directives used by this implementation
-- **Flip-flopping** (re-running `make create` and changing your mind) is idempotent in both directions. The canonical "full" + "disabled" variants live under `cli/templates/critical/`, so opt-in works even if a project previously committed a declined state
 
 ### Sites (multi-site)
 

@@ -8,10 +8,9 @@
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { ROOT, CLI_DIR } from '../paths.mjs';
+import { ROOT, pluginTemplate } from '../paths.mjs';
 import { craftProjectPath, resolveCraftProfile } from '../config/craft-profiles.mjs';
 
-const PLUGIN_TEMPLATES_DIR = path.join(CLI_DIR, 'templates', 'plugins');
 const MANAGED_COMMENT = '// Managed by Craft Starter. Customized files are preserved during reconfiguration.';
 
 function managedPhpContent(content) {
@@ -28,8 +27,9 @@ export function writePluginConfigs(allSelectedPlugins, { root = ROOT, craftProfi
 	fs.mkdirSync(pluginConfigDir, { recursive: true });
 	for (const pl of allSelectedPlugins) {
 		if (!pl.config) continue;
-		const src = path.join(PLUGIN_TEMPLATES_DIR, pl.config);
+		const src = pluginTemplate(pl.config);
 		const dest = path.join(pluginConfigDir, pl.config);
+		if (!fs.existsSync(src) && !fs.existsSync(dest)) console.warn('Missing optional plugin template ' + pl.config + '. Review the plugin settings.');
 		if (fs.existsSync(src) && !fs.existsSync(dest)) {
 			fs.writeFileSync(dest, managedPhpContent(fs.readFileSync(src, 'utf-8')));
 		}
@@ -129,7 +129,7 @@ export function cleanUnusedPluginConfigs(allPluginDefs, selectedNow, { root = RO
 		if (selectedConfigs.has(pl.config)) continue;
 		const staleConfig = path.join(pluginConfigDir, pl.config);
 		if (fs.existsSync(staleConfig)) {
-			const template = path.join(PLUGIN_TEMPLATES_DIR, pl.config);
+			const template = pluginTemplate(pl.config);
 			const templateContent = fs.existsSync(template) ? fs.readFileSync(template, 'utf-8') : null;
 			const current = fs.readFileSync(staleConfig, 'utf-8');
 			if (templateContent && (current === templateContent || current === managedPhpContent(templateContent))) {
@@ -144,7 +144,7 @@ export function cleanUnusedPluginConfigs(allPluginDefs, selectedNow, { root = RO
 
 export function syncLrBaseConfig(hasLrPlugins, { root = ROOT, craftProfile } = {}) {
 	const pluginConfigDir = craftProjectPath(root, 'pluginConfig', craftProfile);
-	const template = path.join(PLUGIN_TEMPLATES_DIR, 'lindemannrock-base.php');
+	const template = pluginTemplate('lindemannrock-base.php');
 	const destination = path.join(pluginConfigDir, 'lindemannrock-base.php');
 	if (hasLrPlugins) {
 		if (!fs.existsSync(destination) && fs.existsSync(template)) {

@@ -1,10 +1,5 @@
-# Apple Silicon (M1/M2/M3) override for DDEV.
-#
-# The `critical` package chain (critical → penthouse → puppeteer 2.1.1) bundles
-# an x86-only Chromium. On ARM Macs that binary won't run, so we install the
-# native `chromium` Debian package and point Puppeteer at it instead.
-#
-# DDEV auto-merges this file with config.yaml on ARM hosts.
+# Native Chromium for critical CSS on all DDEV architectures.
+# DDEV loads matching config files regardless of host CPU.
 
 webimage_extra_packages: [chromium]
 

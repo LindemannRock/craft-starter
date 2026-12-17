@@ -39,9 +39,6 @@ describe('platform scaffold', () => {
 		write(root, 'bootstrap.php');
 		write(root, 'config/general.php');
 		write(root, 'config/vite.php');
-		write(root, 'cli/templates/platforms/craft6/overlay/vite.config.mjs', 'overlay\n');
-		write(root, 'cli/templates/platforms/craft6/overlay/config/craft/general.php', '<?php return [];\n');
-
 		for (const relativePath of profile.scaffold.copy) {
 			if (['app', 'bootstrap', 'database', 'routes', 'storage'].includes(relativePath)) {
 				write(scaffoldRoot, `${relativePath}/.gitkeep`);
@@ -50,7 +47,7 @@ describe('platform scaffold', () => {
 			write(
 				scaffoldRoot,
 				relativePath,
-				relativePath === 'config/app.php' ? "<?php return [\n    'timezone' => 'UTC',\n];\n" : 'official\n',
+				relativePath === 'config/app.php' ? "<?php return [\n    'timezone' => 'UTC',\n];\n" : relativePath === 'config/mail.php' ? "    'from' => [\n" : 'official\n',
 			);
 		}
 		write(scaffoldRoot, 'config/mail.php', "<?php return [\n    'from' => [],\n];\n");
@@ -66,7 +63,7 @@ describe('platform scaffold', () => {
 		expect(fs.readFileSync(path.join(root, 'config/mail.php'), 'utf-8')).toContain("env('MAIL_TEST_TO_ADDRESS')");
 		expect(fs.existsSync(path.join(root, 'config/craft/license.key'))).toBe(true);
 		expect(fs.existsSync(path.join(root, 'bootstrap.php'))).toBe(false);
-		expect(fs.readFileSync(path.join(root, 'vite.config.mjs'), 'utf-8')).toBe('overlay\n');
+		expect(fs.readFileSync(path.join(root, 'vite.config.mjs'), 'utf-8')).toContain('laravel-vite-plugin');
 		expect(fs.readFileSync(path.join(root, 'config/app.php'), 'utf-8')).toContain(
 			"'timezone' => env('CRAFT_TIMEZONE', 'UTC')",
 		);

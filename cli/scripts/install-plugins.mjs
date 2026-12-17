@@ -2,15 +2,15 @@
 
 import { readSetupManifest } from '../actions/setupManifest.mjs';
 import { activatePlugins } from '../actions/plugins.mjs';
-import { HOSTING_OPTIONS } from '../config/plugins.mjs';
 import { catalogForCraftProfile, resolveCraftProfile } from '../config/craft-profiles.mjs';
 
 const manifest = readSetupManifest();
-if (!manifest) {
-	console.log('No Craft Starter manifest found; plugin state will be applied from Project Config.');
+if (manifest?.status !== 'pending') {
+	console.log('Existing project plugin state will be applied from Project Config.');
 	process.exit(0);
 }
 
+const {HOSTING_OPTIONS} = await import('../config/plugins.mjs');
 const hosting = catalogForCraftProfile(HOSTING_OPTIONS, manifest.craft).find(({ value }) => value === manifest.hosting);
 const craftProfile = resolveCraftProfile(manifest.craft);
 const plan = [

@@ -1,6 +1,6 @@
 <?php
 
-define('CRAFT_BASE_PATH', dirname(__DIR__, 2));
+define('CRAFT_BASE_PATH', getcwd());
 define('CRAFT_VENDOR_PATH', CRAFT_BASE_PATH . '/vendor');
 
 require CRAFT_VENDOR_PATH . '/autoload.php';

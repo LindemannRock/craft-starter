@@ -15,13 +15,15 @@
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { spawn } from 'child_process';
+import { SOURCE_CHECKOUT } from '../paths.mjs';
+import { CONFIG_FILE } from '../config/project.mjs';
 import { cancel } from '../utils/cancel.mjs';
 
 const RESOURCES = [
 	{
 		value: 'plugins',
 		label: 'Plugin registry',
-		hint: 'cli/config/plugins.mjs',
+		hint: SOURCE_CHECKOUT ? 'cli/config/plugins.mjs' : CONFIG_FILE,
 		actions: [
 			{ value: 'check',  label: 'Check versions',  hint: 'compare registry against Packagist' },
 			{ value: 'update', label: 'Update versions', hint: 'apply bumps (major bumps confirmed)' },
@@ -36,13 +38,13 @@ const RESOURCES = [
 function runShell(command, args) {
 	return new Promise((resolve) => {
 		const child = spawn(command, args, { stdio: 'inherit' });
-		child.on('exit', (code) => resolve(code ?? 0));
+		child.on('exit', (code) => resolve(code ?? 1));
 	});
 }
 
 async function main() {
 	p.intro(pc.bgCyan(pc.black(' Registry ')));
-	p.log.info('Starter-maintenance tool — manages data that drives ' + pc.bold('make create') + '.');
+	p.log.info(`Editing ${RESOURCES[0].hint} for make create.`);
 
 	while (true) {
 		// If there's only one resource, skip the first picker
@@ -76,7 +78,7 @@ async function main() {
 		const code = await runShell('make', [target]);
 		if (code !== 0) {
 			p.outro(pc.red('Command failed — see output above.'));
-			process.exit(0);
+			process.exit(code || 1);
 		}
 		p.outro(pc.green('Done.'));
 		break;

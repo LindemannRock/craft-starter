@@ -9,9 +9,10 @@
  */
 
 import fs from 'fs';
+import {parseDocument, isMap, isSeq} from 'yaml';
 import path from 'path';
 import {ROOT, CLI_DIR} from '../paths.mjs';
-import {resolveCraftProfile} from '../config/craft-profiles.mjs';
+import {DDEV_UPLOAD_DIRS, resolveCraftProfile} from '../config/craft-profiles.mjs';
 
 // Packages needed by headless Chromium (via rollup-plugin-critical → puppeteer).
 // Order-preserving list so the committed config.yaml's order is respected.
@@ -47,26 +48,33 @@ export function updateDdevConfig(
 ) {
 	const profile = resolveCraftProfile(craftProfile);
 	const ddevPath = path.join(root, '.ddev', 'config.yaml');
-	let ddevConfig = fs.readFileSync(ddevPath, 'utf-8');
-	ddevConfig = ddevConfig.replace(/^name: .*/m, `name: ${name}`);
-	ddevConfig = ddevConfig.replace(/^timezone: .*/m, `timezone: ${timezone}`);
-	ddevConfig = ddevConfig.replace(/^type: .*/m, `type: ${profile.ddev.projectType}`);
-	ddevConfig = ddevConfig.replace(/^docroot: .*/m, `docroot: ${profile.ddev.docroot}`);
-	ddevConfig = updateDatabaseComments(ddevConfig, profile.ddev.databaseComments);
-	ddevConfig = ddevConfig.replace(
-		/^upload_dirs:\n(?:    - .*\n)*/m,
-		`upload_dirs:\n${profile.ddev.uploadDirs.map((directory) => `    - ${directory}`).join('\n')}\n`,
-	);
-	if (database) {
-		ddevConfig = updateDatabaseConfig(ddevConfig, database);
+	const doc = ddevDocument(fs.readFileSync(ddevPath, 'utf8'));
+	for (const [key, value] of Object.entries({name, timezone, type: profile.ddev.projectType, docroot: profile.ddev.docroot})) {
+		doc.set(key, value);
 	}
-	ddevConfig = updateChromiumPackages(ddevConfig, useCritical);
-	fs.writeFileSync(ddevPath, ddevConfig);
+	const dirs = doc.get('upload_dirs');
+	if (dirs && !isSeq(dirs)) throw new Error('Expected upload_dirs to be a list.');
+	const old = dirs?.toJSON();
+	if (!dirs || JSON.stringify(old) === JSON.stringify(DDEV_UPLOAD_DIRS) || (old.length === 2 && ['web/assets', 'public/assets'].includes(old[0]) && old[1] === 'storage')) {
+		doc.set('upload_dirs', [...profile.ddev.uploadDirs]);
+	}
+	if (database) setDatabase(doc, database);
+	const section = doc.get('database');
+	if (isMap(section) && (!section.commentBefore || /^\s*Craft [56] |^\s*old comment/.test(section.commentBefore))) {
+		section.commentBefore = profile.ddev.databaseComments.map(line => ' ' + line).join('\n');
+	}
+	const packages = doc.get('webimage_extra_packages');
+	if (packages && !isSeq(packages)) throw new Error('Expected webimage_extra_packages to be a list.');
+	const base = (packages?.toJSON() || []).filter(pkg => !CHROMIUM_SET.has(pkg));
+	doc.set('webimage_extra_packages', useCritical ? [...base, ...CHROMIUM_PACKAGES] : base);
+	doc.get('webimage_extra_packages').flow = true;
+	fs.writeFileSync(ddevPath, serializeDdev(doc));
 
-	// config.m1.yaml is Apple-Silicon Chromium wiring — delete when declined,
+	// The Chromium sidecar applies to all platforms — delete when declined,
 	// restore from template when re-enabled (works round-trip regardless of
 	// what's committed to git HEAD).
-	const m1Path = path.join(root, '.ddev', 'config.m1.yaml');
+	const file = fs.existsSync(path.join(root, '.ddev/config.m1.yaml')) ? 'config.m1.yaml' : 'config.chromium.yaml';
+	const m1Path = path.join(root, '.ddev', file);
 	const m1Template = path.join(cliDir, 'templates', 'critical', 'config.m1.yaml');
 	if (useCritical) {
 		if (!fs.existsSync(m1Path) && fs.existsSync(m1Template)) {
@@ -78,7 +86,7 @@ export function updateDdevConfig(
 		if (template !== null && current === template) {
 			fs.rmSync(m1Path);
 		} else {
-			return '.ddev/config.m1.yaml';
+			return '.ddev/' + file;
 		}
 	}
 
@@ -90,21 +98,24 @@ export function updateDatabaseComments(ddevConfig, comments) {
 	return ddevConfig.replace(/(^database:\n)(?:    #.*\n)*/m, `$1${rendered}\n`);
 }
 
-export function updateDatabaseConfig(ddevConfig, database) {
-	return ddevConfig.replace(
-		/(^database:\n(?:    #.*\n)*)(    type: .*\n)(    version: .*)/m,
-		`$1    type: ${database.ddevType}\n    version: "${database.ddevVersion}"`,
-	);
+export function ddevDocument(source) {
+	const doc = parseDocument(source);
+	if (doc.errors.length || !isMap(doc.contents)) throw new Error('Invalid DDEV YAML. No changes made.');
+	return doc;
 }
 
-function updateChromiumPackages(ddevConfig, useCritical) {
-	return ddevConfig.replace(/^webimage_extra_packages: \[([^\]]*)\]/m, (_match, inner) => {
-		const current = inner
-			.split(',')
-			.map((pkg) => pkg.trim())
-			.filter(Boolean);
-		const base = current.filter((pkg) => !CHROMIUM_SET.has(pkg));
-		const final = useCritical ? [...base, ...CHROMIUM_PACKAGES] : base;
-		return `webimage_extra_packages: [${final.join(', ')}]`;
-	});
+export function serializeDdev(doc) {
+	return doc.toString({indent: 4, flowCollectionPadding: false, lineWidth: 0, defaultStringType: 'PLAIN'});
+}
+
+function setDatabase(doc, database) {
+	doc.setIn(['database', 'type'], database.ddevType);
+	doc.setIn(['database', 'version'], String(database.ddevVersion));
+	doc.getIn(['database', 'version'], true).type = 'QUOTE_DOUBLE';
+}
+
+export function updateDatabaseConfig(ddevConfig, database) {
+	const doc = ddevDocument(ddevConfig);
+	setDatabase(doc, database);
+	return serializeDdev(doc);
 }

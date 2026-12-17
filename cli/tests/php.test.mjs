@@ -11,7 +11,7 @@ describe('PHP version configuration', () => {
 	});
 
 	it('keeps the default available in the shared prompt options', () => {
-		expect(DEFAULT_PHP_VERSION).toBe('8.3');
+		expect(DEFAULT_PHP_VERSION).toBe('8.5');
 		expect(PHP_VERSION_OPTIONS.some(({ value }) => value === DEFAULT_PHP_VERSION)).toBe(true);
 	});
 });

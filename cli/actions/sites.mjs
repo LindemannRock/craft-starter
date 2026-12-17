@@ -7,7 +7,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { ROOT } from '../paths.mjs';
+import { ROOT, CLI_DIR } from '../paths.mjs';
 import { craftProjectPath, resolveCraftProfile } from '../config/craft-profiles.mjs';
 const MANAGED_COMMENT = '// Managed by Craft Starter. Customized files are preserved during reconfiguration.';
 
@@ -24,7 +24,7 @@ function managedTranslationContent(content) {
 export function scaffoldTranslations(
 	sites,
 	category = 'site',
-	{ root = ROOT, templateRoot = ROOT, craftProfile } = {},
+	{ root = ROOT, templateRoot = CLI_DIR, craftProfile } = {},
 ) {
 	const profile = resolveCraftProfile(craftProfile);
 	const translationsDir = craftProjectPath(root, 'translations', profile);
@@ -62,7 +62,7 @@ export function cleanUnusedTranslations(
 		previousCategory = 'site',
 		category = 'site',
 		root = ROOT,
-		templateRoot = ROOT,
+		templateRoot = CLI_DIR,
 		craftProfile,
 	} = {},
 ) {

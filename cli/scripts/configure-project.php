@@ -22,7 +22,8 @@
  * @license MIT
  */
 
-define('CRAFT_BASE_PATH', dirname(__DIR__, 2));
+$sitesConfig = require __DIR__ . '/pending-sites.php';
+define('CRAFT_BASE_PATH', getcwd());
 define('CRAFT_VENDOR_PATH', CRAFT_BASE_PATH . '/vendor');
 
 require CRAFT_VENDOR_PATH . '/autoload.php';
@@ -50,6 +51,15 @@ $email = array_merge($currentEmail, [
 $postmarkToken = getenv('POSTMARK_TOKEN');
 $smtpHost = getenv('SMTP_HOSTNAME');
 $mailpitHost = getenv('MAILPIT_SMTP_HOSTNAME');
+
+$transport = $plan['email']['type'] ?? 'default';
+if ($transport === 'postmark' && (!$postmarkToken || !class_exists('craftcms\\postmark\\Adapter'))) {
+    throw new RuntimeException('Restore POSTMARK_TOKEN and the Postmark plugin before resuming.');
+}
+if ($transport === 'smtp' && (!$smtpHost || !getenv('SMTP_PORT') ||
+    (($plan['email']['useAuthentication'] ?? false) && (!getenv('SMTP_USERNAME') || !getenv('SMTP_PASSWORD'))))) {
+    throw new RuntimeException('Restore the selected SMTP settings before resuming.');
+}
 
 if ($postmarkToken && class_exists('craftcms\\postmark\\Adapter')) {
     // 1. Postmark (real transactional email — used in dev if user wants to test)
@@ -98,80 +108,69 @@ $projectConfig->set('system.name', '$SYSTEM_NAME');
 $projectConfig->set('system.timeZone', '$CRAFT_TIMEZONE');
 echo "Set edition to Pro, timezone to \$CRAFT_TIMEZONE\n";
 
-// Multi-site configuration — read from temp JSON written by the CLI
-$sitesJsonPath = CRAFT_BASE_PATH . '/cli/tmp/sites.json';
-if (file_exists($sitesJsonPath)) {
-    $sitesConfig = json_decode(file_get_contents($sitesJsonPath), true);
-    $sitesService = Craft::$app->sites;
-    $existingSites = $sitesService->getAllSites();
-    $primarySiteUrl = getenv('PRIMARY_SITE_URL');
+$sitesService = Craft::$app->sites;
+$existingSites = $sitesService->getAllSites();
+$primarySiteUrl = getenv('PRIMARY_SITE_URL');
 
-    // The default site created by `craft install` — we'll update it to match the first CLI site
-    $defaultSite = $existingSites[0] ?? null;
+// The default site created by `craft install` — we'll update it to match the first CLI site
+$defaultSite = $existingSites[0] ?? null;
 
-    // Get the default site group UID from the default site
-    $defaultGroupUid = null;
-    if ($defaultSite) {
-        $group = Craft::$app->sites->getGroupById($defaultSite->groupId);
-        $defaultGroupUid = $group ? $group->uid : null;
-    }
-
-    foreach ($sitesConfig as $i => $siteData) {
-        $handle = $siteData['handle'];
-        $language = $siteData['language'];
-        $handleUpper = strtoupper($handle);
-        $baseUrl = "\$PRIMARY_SITE_URL_{$handleUpper}";
-        $siteName = "\$PRIMARY_SITE_NAME_{$handleUpper}";
-
-        if ($i === 0 && $defaultSite) {
-            // Update the default site (created by craft install) via project config
-            $uid = $defaultSite->uid;
-            $projectConfig->set("sites.{$uid}", [
-                'handle' => $handle,
-                'language' => $language,
-                'name' => $siteName,
-                'baseUrl' => $baseUrl,
-                'hasUrls' => true,
-                'primary' => true,
-                'enabled' => true,
-                'siteGroup' => $defaultGroupUid,
-                'sortOrder' => $i + 1,
-            ]);
-            echo "Updated default site: {$handle} ({$language})\n";
-        } else {
-            // Check if site with this handle already exists
-            $existing = $sitesService->getSiteByHandle($handle);
-            $uid = $existing ? $existing->uid : \craft\helpers\StringHelper::UUID();
-
-            $projectConfig->set("sites.{$uid}", [
-                'handle' => $handle,
-                'language' => $language,
-                'name' => $siteName,
-                'baseUrl' => $baseUrl,
-                'hasUrls' => true,
-                'primary' => false,
-                'enabled' => true,
-                'siteGroup' => $defaultGroupUid,
-                'sortOrder' => $i + 1,
-            ]);
-            echo ($existing ? "Updated" : "Created") . " site: {$handle} ({$language})\n";
-        }
-    }
-
-    $siteCount = count($sitesConfig);
-    echo "Multi-site configuration complete ({$siteCount} site" . ($siteCount === 1 ? '' : 's') . ")\n";
+// Get the default site group UID from the default site
+$defaultGroupUid = null;
+if ($defaultSite) {
+    $group = Craft::$app->sites->getGroupById($defaultSite->groupId);
+    $defaultGroupUid = $group ? $group->uid : null;
 }
+
+foreach ($sitesConfig as $i => $siteData) {
+    $handle = $siteData['handle'];
+    $language = $siteData['language'];
+    $handleUpper = strtoupper($handle);
+    $baseUrl = "\$PRIMARY_SITE_URL_{$handleUpper}";
+    $siteName = "\$PRIMARY_SITE_NAME_{$handleUpper}";
+
+    if ($i === 0 && $defaultSite) {
+        // Update the default site (created by craft install) via project config
+        $uid = $defaultSite->uid;
+        $projectConfig->set("sites.{$uid}", [
+            'handle' => $handle,
+            'language' => $language,
+            'name' => $siteName,
+            'baseUrl' => $baseUrl,
+            'hasUrls' => true,
+            'primary' => true,
+            'enabled' => true,
+            'siteGroup' => $defaultGroupUid,
+            'sortOrder' => $i + 1,
+        ]);
+        echo "Updated default site: {$handle} ({$language})\n";
+    } else {
+        // Check if site with this handle already exists
+        $existing = $sitesService->getSiteByHandle($handle);
+        $uid = $existing ? $existing->uid : \craft\helpers\StringHelper::UUID();
+
+        $projectConfig->set("sites.{$uid}", [
+            'handle' => $handle,
+            'language' => $language,
+            'name' => $siteName,
+            'baseUrl' => $baseUrl,
+            'hasUrls' => true,
+            'primary' => false,
+            'enabled' => true,
+            'siteGroup' => $defaultGroupUid,
+            'sortOrder' => $i + 1,
+        ]);
+        echo ($existing ? "Updated" : "Created") . " site: {$handle} ({$language})\n";
+    }
+}
+
+$siteCount = count($sitesConfig);
+echo "Multi-site configuration complete ({$siteCount} site" . ($siteCount === 1 ? '' : 's') . ")\n";
 
 // In a standalone script (not a full Craft request), the `afterRequest` hook
 // that normally persists project config never fires. Call the two public save
 // methods explicitly so both the DB and YAML files get updated.
 $projectConfig->saveModifiedConfigData();
 $projectConfig->writeYamlFiles(true);
-
-// Recovery input is removed only after both project-config persistence steps
-// succeed. A failed write can therefore be retried with `make create`.
-if (isset($sitesJsonPath) && file_exists($sitesJsonPath)) {
-    unlink($sitesJsonPath);
-}
 
 echo "Project config updated successfully.\n";

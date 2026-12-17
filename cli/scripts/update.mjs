@@ -12,6 +12,7 @@
  * @license MIT
  */
 
+import { SOURCE_CHECKOUT } from '../paths.mjs';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { spawn } from 'child_process';
@@ -28,7 +29,7 @@ const TARGETS = [
 	{ value: 'craft', label: 'Craft CMS + plugins', hint: 'pick which packages to update' },
 	{ value: 'composer', label: 'Composer packages', hint: 'updates all Composer deps' },
 	{ value: 'npm', label: 'Frontend packages', hint: 'vite, tailwind, alpine, etc. (npm-check)' },
-	{ value: 'cli', label: 'CLI tooling', hint: 'scaffolding packages in cli/ (npm-check)' },
+	{ value: 'cli', label: 'CLI tooling', hint: SOURCE_CHECKOUT ? 'scaffolding packages in cli/ (npm-check)' : 'update the project’s Craft Starter CLI' },
 	{ value: 'all', label: 'Everything', hint: 'Craft + plugins + Composer + Frontend + CLI' },
 	{ value: 'cancel', label: pc.red('Cancel') },
 ];
@@ -36,7 +37,8 @@ const TARGETS = [
 function runShell(command, args) {
 	return new Promise((resolve) => {
 		const child = spawn(command, args, { stdio: 'inherit' });
-		child.on('exit', (code) => resolve(code ?? 0));
+		child.on('error', () => resolve(1));
+		child.on('exit', (code) => resolve(code ?? 1));
 	});
 }
 
@@ -47,7 +49,7 @@ function captureShell(command, args) {
 		child.stdout.on('data', (d) => {
 			out += d.toString();
 		});
-		child.on('exit', (code) => resolve({ code: code ?? 0, stdout: out }));
+		child.on('exit', (code) => resolve({ code: code ?? 1, stdout: out }));
 	});
 }
 
@@ -75,6 +77,10 @@ async function runCraftInteractive() {
 		return code;
 	}
 
+	if (craftProfile.major === 6) {
+		p.log.info('Craft 6 reports updates in its native table. Review the output and run ddev exec php craft update <handle> to select one.');
+		return 0;
+	}
 	const updates = parseUpdates(stdout);
 	if (updates.length === 0) {
 		return 0;
@@ -142,13 +148,13 @@ async function main() {
 		const code = await runTarget(t, { interactive: !isAll });
 		if (code !== 0) {
 			failed = true;
-			if (isAll) p.log.warn(`update-${t} failed — continuing with the rest`);
-			else break;
+			if (isAll) p.log.warn(`update-${t} failed. Remaining updates skipped.`);
+			break;
 		}
 	}
 
 	p.outro(failed ? pc.red('One or more updates failed — see output above.') : pc.green('Done.'));
-	process.exit(0);
+	process.exit(failed ? 1 : 0);
 }
 
 main().catch((err) => {

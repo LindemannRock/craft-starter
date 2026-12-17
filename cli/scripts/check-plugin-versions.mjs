@@ -4,8 +4,8 @@
  * Check plugin versions against Packagist and optionally update.
  *
  * Usage:
- *   make check-plugins          Check only
- *   make update-plugins         Interactive — select which to update
+ *   make registry-plugins-check          Check only
+ *   make registry-plugins-update         Interactive — select which to update
  *
  * @copyright 2026 LindemannRock
  * @license MIT
@@ -13,18 +13,18 @@
 
 import fs from 'fs';
 import path from 'path';
-import {fileURLToPath} from 'url';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import {spawn} from 'child_process';
+import {availableReleases, supportsCraftMajor, matchesChannel} from '../config/releases.mjs';
 import {LR_PLUGINS, THIRD_PARTY_PLUGINS, HOSTING_OPTIONS} from '../config/plugins.mjs';
 import {readSetupManifest} from '../actions/setupManifest.mjs';
 import {catalogForCraftProfile, composerConfigForCraftProfile, resolveCraftProfile} from '../config/craft-profiles.mjs';
+import { CLI_DIR, ROOT, SOURCE_CHECKOUT } from '../paths.mjs';
+import { CONFIG_FILE, saveProjectPlugins } from '../config/project.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..', '..');
-const PLUGINS_FILE = path.join(__dirname, '../config/plugins.mjs');
-const PROFILES_FILE = path.join(__dirname, '../config/craft-profiles.mjs');
+const PLUGINS_FILE = path.join(CLI_DIR, 'config/plugins.mjs');
+const PROFILES_FILE = path.join(CLI_DIR, 'config/craft-profiles.mjs');
 const COMPOSER_FILE = path.join(ROOT, 'composer.json');
 const ENV_FILE = path.join(ROOT, '.env');
 
@@ -78,19 +78,11 @@ function releaseUrl(sourceUrl) {
 
 async function getPackageInfo(packageName, channel = 'stable') {
 	try {
-		const res = await fetch(`https://repo.packagist.org/p2/${packageName}.json`, {
-			signal: AbortSignal.timeout(15_000),
-		});
-		if (!res.ok) return null;
-		const data = await res.json();
-		const versions = data.packages?.[packageName] || [];
+		const plugin = allPackages.some(pkg => pkg.name === packageName && ['lr', '3rd-party'].includes(pkg.source));
+		const versions = (await availableReleases(packageName)).filter(item =>
+			!plugin || supportsCraftMajor(item.require?.['craftcms/cms'], craftProfile.major));
 		const stable = versions
-			.filter((v) => {
-				if (/-dev/i.test(v.version)) return false;
-				if (channel === 'alpha') return true;
-				if (channel === 'beta') return !/-alpha/i.test(v.version);
-				return !/-(alpha|beta|rc|pre)/i.test(v.version);
-			})
+			.filter(v => matchesChannel(v.version, channel))
 			.sort((a, b) =>
 				normalizeVersion(b.version).localeCompare(normalizeVersion(a.version), undefined, {numeric: true}),
 			);
@@ -110,7 +102,7 @@ async function getPackageInfo(packageName, channel = 'stable') {
 function parseConstraint(constraint) {
 	// Caret/tilde/single-version only. Compound constraints (`>=1.0,<2.0`)
 	// collapse weirdly here; warn the caller they need to hand-check.
-	if (/,|\|/.test(constraint)) return null;
+	if (!/^[~^]?\d+(?:\.\d+){0,2}$/.test(constraint)) return null;
 	return constraint
 		.replace(/[\^~>=<\s]/g, '')
 		.split('.')
@@ -160,6 +152,7 @@ s.start('Fetching versions from Packagist');
 
 const results = [];
 for (const pkg of allPackages) {
+	if (!SOURCE_CHECKOUT && !['lr', '3rd-party'].includes(pkg.source)) continue;
 	const info = await getPackageInfo(pkg.name, pkg.channel);
 	results.push({...pkg, ...info});
 }
@@ -167,10 +160,12 @@ for (const pkg of allPackages) {
 s.stop('Versions fetched');
 
 const outdatedList = [];
+let unknown = 0;
 
 for (const r of results) {
-	if (!r.latest) {
-		p.log.warn(`${r.name} — not found on Packagist`);
+	if (!r.latest || !parseConstraint(r.version)) {
+		unknown++;
+		p.log.warn(`${r.name} — unverified release or complex constraint. Review with Composer.`);
 	} else if (isOutdated(r.version, r.latest)) {
 		const major = isMajorBump(r.version, r.latest);
 		const arrow = `${pc.dim(r.version)} → ${major ? pc.red(r.latest + ' MAJOR') : pc.green(r.latest)}`;
@@ -181,12 +176,13 @@ for (const r of results) {
 	}
 }
 
+if (unknown) process.exitCode = 1;
 if (outdatedList.length === 0) {
-	p.outro(pc.green('All packages are up to date.'));
-	process.exit(0);
+	p.outro(unknown ? pc.yellow('Some packages could not be verified.') : pc.green('No newer releases found.'));
+	process.exit(unknown ? 1 : 0);
 }
 
-p.log.step(`${outdatedList.length} package${outdatedList.length === 1 ? '' : 's'} can be updated.`);
+p.log.step(`${outdatedList.length} package${outdatedList.length === 1 ? '' : 's'} have newer releases. Validate compatibility with Composer.`);
 
 const majorUpdates = outdatedList.filter((r) => r.major);
 if (majorUpdates.length > 0) {
@@ -215,7 +211,7 @@ if (!interactive) {
 		p.outro(
 			'Run ' + pc.bold('make registry') + ' → ' + pc.cyan('Update versions') + ' to select which to update later.',
 		);
-		process.exit(0);
+		process.exit(unknown ? 1 : 0);
 	}
 }
 
@@ -232,7 +228,7 @@ const selected = await p.multiselect({
 
 if (p.isCancel(selected) || selected.length === 0) {
 	p.outro('No packages updated.');
-	process.exit(0);
+	process.exit(unknown ? 1 : 0);
 }
 
 // Confirm major bumps individually
@@ -255,7 +251,13 @@ for (const name of selected) {
 
 if (updates.length === 0) {
 	p.outro('No packages updated.');
-	process.exit(0);
+	process.exit(unknown ? 1 : 0);
+}
+
+if (!SOURCE_CHECKOUT) {
+	saveProjectPlugins(Object.fromEntries(updates.map(({ name, to }) => [name, { version: to }])));
+	p.outro(pc.green(`Saved ${updates.length} plugin overrides in ${CONFIG_FILE}.`));
+	process.exit(unknown ? 1 : 0);
 }
 
 // Apply registry updates to the plugin catalogue or platform profiles.
@@ -312,7 +314,7 @@ if (fs.existsSync(COMPOSER_FILE)) {
 				p.outro(
 					pc.yellow('Cancelled before updating composer.lock. Run make update-composer before Craft CP updates.'),
 				);
-				process.exit(0);
+				process.exit(unknown ? 1 : 0);
 			}
 			if (updateLock) {
 				const code = await runInherited('ddev', [
@@ -339,6 +341,6 @@ p.outro(pc.green(`${updates.length} package${updates.length === 1 ? '' : 's'} up
 function runInherited(command, args) {
 	return new Promise((resolve) => {
 		const child = spawn(command, args, {cwd: ROOT, stdio: 'inherit'});
-		child.on('exit', (code) => resolve(code ?? 0));
+		child.on('exit', (code) => resolve(code ?? 1));
 	});
 }

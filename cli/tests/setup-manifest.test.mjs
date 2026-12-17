@@ -92,6 +92,8 @@ describe('setup manifest', () => {
 		const root = tempProject();
 		writeSetupManifest(state, { root });
 		expect(readSetupManifest({ root }).status).toBe('pending');
+		expect(() => markSetupComplete({root})).toThrow('configuration');
+		writeSetupManifest({...readSetupManifest({root}), stage: 'configured'}, {root});
 		markSetupComplete({ root });
 		expect(readSetupManifest({ root }).status).toBe('complete');
 		expect(fs.existsSync(path.join(root, '.craft-starter.json.tmp'))).toBe(false);

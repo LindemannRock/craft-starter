@@ -15,9 +15,6 @@ afterEach(() => {
 function generate({ selectedLr = [], geoFallback = null } = {}) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-plugin-env-'));
 	tempDirs.push(root);
-	const templateDir = path.join(root, 'cli/templates');
-	fs.mkdirSync(templateDir, { recursive: true });
-	fs.copyFileSync(new URL('../templates/env.example', import.meta.url), path.join(templateDir, 'env.example'));
 	generateEnvFile({
 		root,
 		project: {

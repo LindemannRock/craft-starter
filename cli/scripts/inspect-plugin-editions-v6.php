@@ -6,7 +6,7 @@ use CraftCms\Cms\Console\Kernel as CraftConsoleKernel;
 use CraftCms\Cms\Plugin\Plugins;
 use Illuminate\Contracts\Console\Kernel;
 
-$root = dirname(__DIR__, 2);
+$root = getcwd();
 require $root . '/vendor/autoload.php';
 
 /** @var \Illuminate\Foundation\Application $app */

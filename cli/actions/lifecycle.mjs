@@ -8,11 +8,7 @@ import {removeRedisAddonFiles} from './redis.mjs';
 import {DEFAULT_CRAFT_PROFILE, craftProjectPath, resolveCraftProfile} from '../config/craft-profiles.mjs';
 
 export function deleteDdevProject({root = ROOT} = {}) {
-	try {
-		execFileSync('ddev', ['delete', '-Oy'], {cwd: root, stdio: 'ignore'});
-	} catch {
-		// The project may not be registered or DDEV may already be stopped.
-	}
+	execFileSync('ddev', ['delete', '-Oy'], {cwd: root, stdio: 'inherit'});
 }
 
 /** Remove installation identity/state while preserving all project source. */
@@ -22,7 +18,8 @@ export function resetProject({root = ROOT, deleteDdev = true, craftProfile} = {}
 	for (const target of [
 		path.join(root, '.env'),
 		craftProjectPath(root, 'projectConfig', profile),
-		path.join(root, 'cli', 'tmp'),
+		path.join(root, 'cli', 'tmp', 'sites.json'),
+		path.join(root, '.craft-starter-sites.json'),
 	]) {
 		fs.rmSync(target, {recursive: true, force: true});
 	}

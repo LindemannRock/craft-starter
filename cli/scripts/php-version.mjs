@@ -17,6 +17,8 @@
 
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
+import fs from 'node:fs';
+import { ddevDocument } from '../actions/ddev.mjs';
 import { setPhpVersion } from '../actions/php.mjs';
 import { readSetupManifest } from '../actions/setupManifest.mjs';
 import { resolveCraftProfile } from '../config/craft-profiles.mjs';
@@ -30,10 +32,11 @@ p.intro(pc.bgCyan(pc.black(' PHP Version ')));
 let version = cliVersion;
 
 if (!version) {
+	const current = String(ddevDocument(fs.readFileSync('.ddev/config.yaml', 'utf8')).get('php_version'));
 	const choice = await p.select({
 		message: 'PHP version',
 		options: [...craftProfile.php.options, { value: 'cancel', label: pc.red('Cancel') }],
-		initialValue: craftProfile.php.default,
+		initialValue: craftProfile.php.options.some(option => option.value === current) ? current : craftProfile.php.default,
 	});
 	if (p.isCancel(choice) || choice === 'cancel') cancel();
 	version = choice;

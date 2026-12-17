@@ -3,6 +3,7 @@
 .env.*
 
 # DDEV auto-generated overrides (from `make share` / `make funnel`)
+/.ddev/config.local.y*ml
 /.ddev/config.tailscale.yaml
 /.ddev/traefik/certs/
 /.ddev/traefik/config/
@@ -25,6 +26,7 @@
 /node_modules/
 /cli/node_modules/
 /cli/tmp/
+/.craft-starter-sites.json
 
 # Build files
 /web/dist/
@@ -62,12 +64,11 @@ pnpm-debug.log
 *.sql.gz
 !*.sql.gzip
 
-# Claude Code
-CLAUDE.md
-.claude/
-
-# Internal notes / task tracking (not shipped)
-/.internal/
+# Local audit evidence, working notes and agent instructions at any depth
+.internal/
+.claude
+[Cc][Ll][Aa][Uu][Dd][Ee].[Mm][Dd]
+[Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
 
 # Documentation & backups
 /_backup/

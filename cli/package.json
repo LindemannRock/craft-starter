@@ -1,14 +1,13 @@
 {
-	"name": "@lindemannrock/craft-starter-cli",
+	"name": "@lindemannrock/craft-cli",
 	"version": "1.0.0",
-	"description": "Interactive CLI for LindemannRock Craft CMS Starter",
+	"description": "Setup and development tools for Craft CMS projects",
 	"author": {
 		"name": "Bilal Harry Lindemann",
 		"email": "hello@lindemannrock.com",
 		"url": "https://lindemannrock.com"
 	},
 	"license": "MIT",
-	"private": true,
 	"type": "module",
 	"scripts": {
 		"test": "vitest run",
@@ -17,14 +16,41 @@
 	},
 	"devDependencies": {
 		"npm-check": "^6.0.1",
-		"vitest": "^4.1.5",
-		"yaml": "^2.9.0"
+		"vitest": "^4.1.5"
 	},
 	"dependencies": {
 		"@clack/prompts": "^1.2.0",
 		"@inquirer/search": "^4.1.8",
 		"js-yaml": "^4.1.1",
 		"picocolors": "^1.1.1",
-		"sharp": "^0.34.2"
+		"sharp": "^0.34.2",
+		"yaml": "^2.9.1"
+	},
+	"bin": {
+		"craft-cli": "bin.mjs"
+	},
+	"engines": {
+		"node": "^22.13.0 || >=24"
+	},
+	"files": [
+		"bin.mjs",
+		"paths.mjs",
+		"setup.mjs",
+		"ui.mjs",
+		"commands.mk",
+		"actions",
+		"config",
+		"prompts",
+		"scripts",
+		"templates",
+		"utils"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/LindemannRock/craft-starter.git",
+		"directory": "cli"
+	},
+	"publishConfig": {
+		"access": "public"
 	}
 }

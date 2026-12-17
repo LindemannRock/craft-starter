@@ -31,7 +31,7 @@ export function applyCraftCloudDefaults(state) {
 	return notices;
 }
 
-export function craftCloudConfig(phpVersion = '8.3') {
+export function craftCloudConfig(phpVersion = resolveCraftProfile().php.default) {
 	return [
 		'# Managed by Craft Starter',
 		`php-version: '${phpVersion}'`,
@@ -43,24 +43,15 @@ export function craftCloudConfig(phpVersion = '8.3') {
 
 export function reconcileCraftCloudConfig({ enabled, phpVersion, root = ROOT }) {
 	const configPath = path.join(root, 'craft-cloud.yaml');
-	if (enabled) {
-		if (fs.existsSync(configPath)) {
-			const existing = fs.readFileSync(configPath, 'utf-8');
-			const legacyGenerated = /^php-version: '[^']+'\nnode-version: '22'\nnpm-script: build\n$/;
-			if (!existing.startsWith('# Managed by Craft Starter\n') && !legacyGenerated.test(existing)) {
-				return path.relative(root, configPath);
-			}
+	if (fs.existsSync(configPath)) {
+		const current = fs.readFileSync(configPath, 'utf8');
+		const version = current.match(/^php-version: '(\d+\.\d+)'$/m)?.[1];
+		const generated = craftCloudConfig(version);
+		if (!version || (current !== generated && current !== generated.slice(generated.indexOf('\n') + 1))) {
+			return path.relative(root, configPath);
 		}
-		fs.writeFileSync(configPath, craftCloudConfig(phpVersion));
-		return null;
 	}
-	if (!fs.existsSync(configPath)) return null;
-
-	const content = fs.readFileSync(configPath, 'utf-8');
-	const legacyGenerated = /^php-version: '[^']+'\nnode-version: '22'\nnpm-script: build\n$/;
-	if (content.startsWith('# Managed by Craft Starter\n') || legacyGenerated.test(content)) {
-		fs.rmSync(configPath);
-		return null;
-	}
-	return path.relative(root, configPath);
+	if (enabled) fs.writeFileSync(configPath, craftCloudConfig(phpVersion));
+	else fs.rmSync(configPath, {force: true});
+	return null;
 }

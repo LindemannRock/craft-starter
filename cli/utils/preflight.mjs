@@ -28,10 +28,10 @@ export function checkPrerequisites({ retryCommand = 'make create', requireCompos
 	const problems = [];
 
 	// -- Node version --------------------------------------------------------
-	const nodeMajor = parseInt(process.versions.node.split('.')[0], 10);
-	if (nodeMajor < MIN_NODE_MAJOR) {
+	const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+	if (nodeMajor < MIN_NODE_MAJOR || (nodeMajor === 22 && nodeMinor < 13) || nodeMajor === 23) {
 		problems.push({
-			name: `Node.js ${MIN_NODE_MAJOR}+ required`,
+			name: `Node.js 22.13+ or 24+ required`,
 			detail: `You're running Node ${process.versions.node}`,
 			fix: 'Install from https://nodejs.org/ or use nvm: `nvm install 22 && nvm use 22`',
 		});
@@ -126,12 +126,12 @@ function dockerDaemonRunning() {
  */
 export function requireProject() {
 	if (!fs.existsSync(`${ROOT}/.env`)) {
-		p.log.error('No .env file found. Run ' + pc.bold('make create') + ' first.');
-		process.exit(0);
+		p.log.error('No .env file found. Run ' + pc.bold('make install') + ' first.');
+		process.exit(1);
 	}
 
 	if (!isDdevProjectReady({ cwd: ROOT })) {
 		p.log.error('DDEV is not running. Run ' + pc.bold('make start') + ' or ' + pc.bold('ddev start') + ' first.');
-		process.exit(0);
+		process.exit(1);
 	}
 }

@@ -7,11 +7,12 @@ import {fileURLToPath} from 'url';
 import {spawnSync} from 'child_process';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
-import {buildCraftInstallArgs} from '../actions/install.mjs';
+import {buildCraftInstallArgs, installationState, runCraftInstaller} from '../actions/install.mjs';
 import {readSetupManifest} from '../actions/setupManifest.mjs';
 import {resolveCraftProfile} from '../config/craft-profiles.mjs';
 
 function runDdev(args) {
+	if (args.some(arg => arg.startsWith('--password='))) return runCraftInstaller(args.slice(1));
 	const result = spawnSync('ddev', args, {stdio: 'inherit'});
 	if (result.error) throw result.error;
 	return result.status ?? 1;
@@ -47,7 +48,12 @@ export async function installCraft({
 }
 
 async function main() {
-	const status = await installCraft();
+	const manifest = readSetupManifest();
+	if (installationState(manifest?.craft) === 'installed') {
+		console.log('Craft already installed.');
+		return;
+	}
+	const status = await installCraft({manifest});
 	if (status === 130) {
 		p.outro(pc.yellow('Installation cancelled.'));
 	}

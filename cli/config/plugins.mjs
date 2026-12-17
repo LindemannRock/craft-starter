@@ -14,6 +14,8 @@
  * @license MIT
  */
 
+import { SOURCE_CHECKOUT } from '../paths.mjs';
+import { projectPlugins } from './project.mjs';
 import { DEFAULT_CRAFT_PROFILE, composerConfigForCraftProfile } from './craft-profiles.mjs';
 
 // Compatibility exports for registry maintenance scripts. Project generation
@@ -288,6 +290,11 @@ export const THIRD_PARTY_PLUGINS = [
 		label: 'Scout',
 		hint: 'Search indexing (Algolia, Elasticsearch, etc.)',
 		config: 'scout.php',
+		editions: [
+			{ value: 'standard', label: 'Standard' },
+			{ value: 'pro', label: 'Pro' },
+		],
+		defaultEdition: 'standard',
 	},
 	{
 		value: 'nystudio107/craft-seomatic',
@@ -329,6 +336,16 @@ export const HOSTING_OPTIONS = [
 		label: 'None / Self-hosted',
 		hint: 'No hosting plugin',
 		packages: [],
-		craft: { 6: {} },
+		craft: { 5: {}, 6: {} },
 	},
 ];
+
+if (!SOURCE_CHECKOUT) {
+	const plugins = projectPlugins([...LR_PLUGINS, ...THIRD_PARTY_PLUGINS]);
+	LR_PLUGINS.length = 0;
+	THIRD_PARTY_PLUGINS.length = 0;
+	for (const plugin of plugins) {
+		const list = plugin.value.startsWith('lindemannrock/') ? LR_PLUGINS : THIRD_PARTY_PLUGINS;
+		list.push(plugin);
+	}
+}

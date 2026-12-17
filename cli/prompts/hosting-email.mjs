@@ -22,27 +22,27 @@ import { THIRD_PARTY_PLUGINS } from '../config/plugins.mjs';
  * }>}
  *
  */
-export async function promptHostingEmail(hostingLabel) {
+export async function promptHostingEmail(hostingLabel, catalog = THIRD_PARTY_PLUGINS) {
 	p.log.info(
 		`${hostingLabel} does not provide a working Sendmail transport.\n` +
 			'Choose an email transport for password resets,\n' +
 			'form notifications, etc.',
 	);
 
+	const postmarkPlugin = catalog.find(pl => pl.handle === 'postmark');
 	const choice = await p.select({
 		message: 'How should Craft send email?',
 		options: [
-			{ value: 'postmark', label: 'Postmark (recommended)', hint: 'Add Postmark plugin + token' },
+			...(postmarkPlugin ? [{ value: 'postmark', label: 'Postmark (recommended)', hint: 'Add Postmark plugin + token' }] : []),
 			{ value: 'smtp', label: 'SMTP', hint: 'Enter credentials for any SMTP provider' },
 			{ value: 'skip', label: 'Skip — configure manually later' },
 		],
-		initialValue: 'postmark',
+		initialValue: postmarkPlugin ? 'postmark' : 'smtp',
 	});
 	if (p.isCancel(choice)) cancel();
 
 	if (choice === 'postmark') {
 		// Auto-add the Postmark plugin to the selection
-		const postmarkPlugin = THIRD_PARTY_PLUGINS.find((pl) => pl.handle === 'postmark');
 		const postmarkToken = await promptPostmarkToken({ required: true });
 		return { type: 'postmark', postmarkToken, postmarkPlugin };
 	}

@@ -9,9 +9,10 @@
  */
 
 import fs from 'fs';
+import os from 'node:os';
+import {execFileSync} from 'node:child_process';
 import path from 'path';
 import { ROOT } from '../paths.mjs';
-import { HOSTING_OPTIONS, LR_PLUGINS, THIRD_PARTY_PLUGINS } from '../config/plugins.mjs';
 import {
 	allManagedPlatformPackages,
 	composerConfigForCraftProfile,
@@ -34,14 +35,8 @@ export function updateComposer(
 	composer.require ??= {};
 	composer['require-dev'] ??= {};
 
-	// Remove only packages previously owned by the generator. Dependencies a
-	// project added manually remain untouched across a full setup reset.
-	const managedPackages = new Set([
-		...allManagedPlatformPackages(),
-		...LR_PLUGINS.map((plugin) => plugin.value),
-		...THIRD_PARTY_PLUGINS.map((plugin) => plugin.value),
-		...HOSTING_OPTIONS.flatMap((hosting) => hosting.packages.map((pkg) => pkg.name)),
-	]);
+	// Registry membership does not imply ownership of a project's dependencies.
+	const managedPackages = allManagedPlatformPackages();
 	for (const packageName of managedPackages) {
 		delete composer.require[packageName];
 		delete composer['require-dev'][packageName];
@@ -88,4 +83,25 @@ function normalizeAutoload(value) {
 function setOrDelete(target, key, value) {
 	if (value === null) delete target[key];
 	else target[key] = value;
+}
+
+// Check the pinned beta against Composer policy before changing the export.
+// PHP extensions are supplied by DDEV, which checks them during installation.
+export function checkBetaDependencies(craftProfile, craftReleaseChannel, run = execFileSync, root = ROOT) {
+	const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-beta-'));
+	try {
+		const file = path.join(temp, 'composer.json');
+		fs.copyFileSync(path.join(root, 'composer.json'), file);
+		updateComposer({craftProfile, craftReleaseChannel, selectedLr: [], selectedTp: [], selectedHosting: {packages: []}}, {root: temp});
+		const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+		pkg.config.platform ??= {};
+		pkg.config.platform.php = craftProfile.php.default;
+		fs.writeFileSync(file, JSON.stringify(pkg));
+		run('composer', ['update', '--dry-run', '--no-plugins', '--no-scripts', '--no-interaction',
+			'--no-progress', '--ignore-platform-req=ext-*'], {cwd: temp, stdio: 'pipe'});
+	} catch (error) {
+		throw new Error('Craft beta dependencies could not be resolved. The export is unchanged. Review Composer output or choose Craft 5.\n' + (error.stderr?.toString() || error.message));
+	} finally {
+		fs.rmSync(temp, {recursive: true, force: true});
+	}
 }

@@ -50,7 +50,8 @@ export function showConfigurationSummary({
 				)
 				.join(', '),
 		],
-		['Database', database?.label || 'MySQL 8.0'],
+		['PHP', project.phpVersion || profile.php.default],
+		['Database', database?.label || profile.database.options.find(option => option.value === profile.database.default).label],
 		['Cache', useRedisCache ? (useRedisSession ? 'Redis (cache + sessions)' : 'Redis (cache only)') : 'File (default)'],
 		['Critical CSS', useCritical ? 'Yes (run make build-critical)' : 'No'],
 		['Build files', `${commitBuildFiles ? 'Track' : 'Ignore'} ${profile.paths.build}`],

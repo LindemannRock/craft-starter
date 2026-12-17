@@ -20,15 +20,20 @@ export function setupManifestPath(root = ROOT) {
 
 export function readSetupManifest({ root = ROOT } = {}) {
 	const manifestPath = setupManifestPath(root);
-	if (!fs.existsSync(manifestPath)) return null;
+	if (!fs.existsSync(manifestPath)) {
+		if (fs.existsSync(path.join(root, 'bootstrap/app.php'))) throw new Error('Restore .craft-starter.json before running Craft 6 commands.');
+		return null;
+	}
 
 	let manifest;
 	try {
 		manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 	} catch {
-		return null;
+		throw new Error('Invalid .craft-starter.json. Restore valid JSON before continuing.');
 	}
-	if (manifest.schemaVersion !== SETUP_MANIFEST_VERSION) return null;
+	if (manifest?.schemaVersion !== SETUP_MANIFEST_VERSION || !['complete', 'pending'].includes(manifest.status)) {
+		throw new Error('Unsupported setup manifest version or status. Restore the manifest or use a compatible CLI.');
+	}
 	return {
 		...manifest,
 		craft: craftManifestMetadata(manifest.craft || undefined, manifest.craft?.channel),
@@ -103,12 +108,16 @@ export function writeSetupManifest(stateOrManifest, { root = ROOT, status } = {}
 export function markSetupComplete({ root = ROOT } = {}) {
 	const manifest = readSetupManifest({ root });
 	if (!manifest) throw new Error(`Cannot complete setup: ${SETUP_MANIFEST_FILENAME} is missing or invalid.`);
+	if (manifest.status !== 'pending' || manifest.stage !== 'configured') throw new Error('Project configuration has not completed. Run make install.');
+	delete manifest.stage;
 	return writeSetupManifest(manifest, { root, status: 'complete' });
 }
 
 function manifestPlugin(plugin, source) {
 	return {
 		package: plugin.value,
+		...(plugin.ipSaltEnv ? {ipSaltEnv: plugin.ipSaltEnv} : {}),
+		...(plugin.geoEnv ? {geoEnv: {country: plugin.geoEnv.country, city: plugin.geoEnv.city}} : {}),
 		handle: plugin.handle,
 		version: plugin.version,
 		...(plugin.edition ? { edition: plugin.edition } : {}),

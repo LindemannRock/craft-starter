@@ -16,6 +16,8 @@
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { HOSTING_OPTIONS, LR_PLUGINS, THIRD_PARTY_PLUGINS } from './config/plugins.mjs';
+import { promptSyncMode } from './prompts/sync.mjs';
+import { localSyncSettings } from './actions/sync.mjs';
 import { promptProject } from './prompts/project.mjs';
 import { promptLrPlugins, promptThirdPartyPlugins, promptHosting, promptPluginEditions } from './prompts/plugins.mjs';
 import { getSiteUrlConflicts, promptSites } from './prompts/sites.mjs';
@@ -28,7 +30,7 @@ import { promptRedis } from './prompts/redis.mjs';
 import { promptCritical } from './prompts/critical.mjs';
 import { promptBuildFiles } from './prompts/build-files.mjs';
 import { promptCraftPlatform } from './prompts/craft.mjs';
-import { updateComposer } from './actions/composer.mjs';
+import { updateComposer, checkBetaDependencies } from './actions/composer.mjs';
 import { updatePackageJson } from './actions/packageJson.mjs';
 import { updateDdevConfig } from './actions/ddev.mjs';
 import { setPhpVersion } from './actions/php.mjs';
@@ -38,14 +40,12 @@ import { applyCraftCloudDefaults, reconcileCraftCloudConfig } from './actions/cl
 import { generateEnvFile } from './actions/env.mjs';
 import { writePluginConfigs, cleanUnusedPluginConfigs, syncLrBaseConfig } from './actions/plugins.mjs';
 import { scaffoldTranslations, cleanUnusedTranslations } from './actions/sites.mjs';
-import { removeRedisAddonFiles } from './actions/redis.mjs';
 import {
 	buildSetupManifest,
 	markSetupComplete,
-	readSetupManifest,
 	writeSetupManifest,
 } from './actions/setupManifest.mjs';
-import { resetProject } from './actions/lifecycle.mjs';
+import { assertFreshScaffold, scaffoldFile } from './actions/onboarding.mjs';
 import { buildInstallSteps } from './actions/install.mjs';
 import { syncRebrandAssets } from './actions/assets.mjs';
 import { applyPlatformScaffold } from './actions/platform.mjs';
@@ -60,7 +60,6 @@ import {
 	catalogForCraftProfile,
 	craftProjectPath,
 	pluginsForCraftProfile,
-	resolveCraftProfile,
 } from './config/craft-profiles.mjs';
 
 // Phase collectors — each one updates `state` in place. Extracted so the review
@@ -105,6 +104,7 @@ async function collectPlugins(state) {
 	const hasFormie = state.selectedTp.some((pl) => pl.handle === 'formie');
 	if (hasFormieAddon && !hasFormie) {
 		const formiePlugin = thirdPartyCatalog.find((pl) => pl.handle === 'formie');
+		if (!formiePlugin) throw new Error('Enable Formie in the registry before selecting its add-ons.');
 		if (formiePlugin) {
 			state.selectedTp.push({ ...formiePlugin, autoAdded: 'Formie addon(s)' });
 			p.log.info('Formie auto-added — required by selected Formie addon(s)');
@@ -115,6 +115,7 @@ async function collectPlugins(state) {
 	const hasSmsManager = state.selectedLr.some((pl) => pl.handle === 'sms-manager');
 	if (hasFormieSms && !hasSmsManager) {
 		const smsPlugin = lrCatalog.find((pl) => pl.handle === 'sms-manager');
+		if (!smsPlugin) throw new Error('Enable SMS Manager in the registry before selecting Formie SMS.');
 		if (smsPlugin) {
 			state.selectedLr.push({ ...smsPlugin, autoAdded: 'Formie SMS' });
 			p.log.info('SMS Manager auto-added — required by Formie SMS');
@@ -158,7 +159,7 @@ async function collectEmail(state) {
 	if (hasPostmark) {
 		state.postmarkToken = await promptPostmarkToken({ required: requiresProductionMail });
 	} else if (requiresProductionMail) {
-		const hostingEmail = await promptHostingEmail(state.selectedHosting.label);
+		const hostingEmail = await promptHostingEmail(state.selectedHosting.label, pluginsForCraftProfile(THIRD_PARTY_PLUGINS, state.craftProfile));
 		if (hostingEmail.type === 'postmark') {
 			state.postmarkToken = hostingEmail.postmarkToken;
 			if (!state.selectedTp.some((pl) => pl.handle === 'postmark')) {
@@ -173,79 +174,16 @@ async function collectEmail(state) {
 async function main() {
 	intro();
 
-	// Bail out early with a clear message if Docker/DDEV/Node aren't ready
+	assertFreshScaffold();
 	checkPrerequisites();
-	const previousManifest = readSetupManifest();
-	const activeCraftProfile = resolveCraftProfile(previousManifest?.craft || DEFAULT_CRAFT_PROFILE);
-	const activeCraftReleaseChannel = previousManifest?.craft?.channel || activeCraftProfile.release.defaultChannel;
-	const chooseCraftPlatform = !previousManifest;
-
-	// Detect existing project — .env is written on first run.
-	// `make create` is scoped to first-run scaffolding only; re-runs would
-	// clobber user edits to .env / composer.json / lock files. Route users
-	// to the right tool based on intent.
-	if (fs.existsSync(`${ROOT}/.env`)) {
-		p.log.warn('A project already exists in this directory (.env found).');
-		const isPending = previousManifest?.status === 'pending';
-		const action = await p.select({
-			message: 'What would you like to do?',
-			options: [
-				{
-					value: 'install',
-					label: (isPending ? 'Resume setup ' : 'Reinstall existing project ') + pc.dim('(make install)'),
-					hint: 'preserves project definition and source',
-				},
-				{
-					value: 'reset',
-					label: 'Full reset and create again',
-					hint: `wipe local DB + .env + generated Project Config; keep ${activeCraftProfile.label}`,
-				},
-				{ value: 'cancel', label: pc.red('Cancel') },
-			],
-		});
-		if (p.isCancel(action) || action === 'cancel') cancel();
-
-		if (action === 'install') {
-			const { spawn } = await import('child_process');
-			const child = spawn('make', ['install'], { stdio: 'inherit', cwd: ROOT });
-			await new Promise((resolve) => child.on('exit', resolve));
-			process.exit(child.exitCode ?? 0);
-		}
-
-		if (action === 'reset') {
-			// Explicit confirm — list exactly what's destroyed so there's no surprise
-			p.log.warn(
-				'This will permanently:\n' +
-					'  • delete the DDEV project + database\n' +
-					'  • delete .env (admin credentials, site URLs, all custom values)\n' +
-					`  • delete ${activeCraftProfile.paths.projectConfig}/ (Craft project config)\n` +
-					'  • delete incomplete temporary recovery files\n' +
-					'Kept: all project source, translations, lockfiles, and the non-secret setup manifest',
-			);
-			const confirmed = await p.confirm({
-				message: 'Proceed with reset?',
-				initialValue: false,
-			});
-			if (p.isCancel(confirmed) || !confirmed) cancel('Cancelled.');
-
-			const s = p.spinner();
-			s.start('Resetting project');
-			resetProject({ craftProfile: activeCraftProfile });
-			s.stop('Reset complete');
-
-			p.log.info('Starting fresh scaffold...');
-			// Fall through to the normal create flow below
-		}
-	}
-
-	const craftPlatform = chooseCraftPlatform
-		? await promptCraftPlatform({
-				initialProfile: activeCraftProfile,
-				initialChannel: activeCraftReleaseChannel,
-			})
-		: { profile: activeCraftProfile, channel: activeCraftReleaseChannel };
+	const craftPlatform = await promptCraftPlatform({
+		initialProfile: DEFAULT_CRAFT_PROFILE,
+		initialChannel: DEFAULT_CRAFT_PROFILE.release.defaultChannel,
+	});
 	if (craftPlatform.profile.scaffold) {
 		checkPrerequisites({ requireComposer: true });
+		p.log.info('Checking Craft beta dependencies with Composer before setup…');
+		checkBetaDependencies(craftPlatform.profile, craftPlatform.channel);
 	}
 
 	const state = {
@@ -255,6 +193,12 @@ async function main() {
 
 	// -- Initial collection --------------------------------------------------
 	await collectProject(state);
+	const customiseSync = await p.confirm({
+		message: 'Override DDEV filesystem settings on this machine?',
+		initialValue: false,
+	});
+	if (p.isCancel(customiseSync)) cancel();
+	const syncMode = customiseSync ? await promptSyncMode() : null;
 	await collectSitesAndFeatures(state);
 	await collectPlugins(state);
 	await collectPluginConfig(state);
@@ -289,27 +233,6 @@ async function main() {
 					`Resolve these site URL conflicts before installation:\n${siteConflicts.map((conflict) => `  • ${conflict}`).join('\n')}`,
 				);
 				continue;
-			}
-			const selectedPackages = new Set([...state.selectedLr, ...state.selectedTp].map((plugin) => plugin.value));
-			const removedPlugins = (previousManifest?.plugins || []).filter(
-				(plugin) => !selectedPackages.has(plugin.package),
-			);
-			if (removedPlugins.length > 0) {
-				p.log.warn(
-					'The following previously selected plugins will be removed from composer.json:\n' +
-						removedPlugins
-							.map((plugin) => `  • ${plugin.handle}${plugin.edition ? ` (${plugin.edition})` : ''}`)
-							.join('\n'),
-				);
-				const removeConfirmed = await p.confirm({
-					message: 'Explicitly remove these plugins from the regenerated project?',
-					initialValue: false,
-				});
-				if (p.isCancel(removeConfirmed)) cancel();
-				if (!removeConfirmed) {
-					p.log.info('Plugin removal cancelled. Edit plugin selection and add them back to continue.');
-					continue;
-				}
 			}
 			break;
 		}
@@ -354,7 +277,8 @@ async function main() {
 
 	// Persist all non-secret choices before mutating or installing anything so
 	// an interrupted run can be resumed with the exact plugin editions.
-	writeSetupManifest(buildSetupManifest(state, { status: 'pending' }));
+	assertFreshScaffold();
+	writeSetupManifest({...buildSetupManifest(state), stage: 'preparing'});
 
 	if (craftProfile.scaffold) {
 		s.start(`Materializing ${craftProfile.label} application scaffold`);
@@ -378,19 +302,9 @@ async function main() {
 	updatePackageJson(project, { useCritical, hasIconManager, craftProfile });
 	s.stop('package.json updated');
 
-	// Clear any stale DDEV registration BEFORE updating config.yaml — `ddev delete`
-	// reads the project name from the current config, so it must run while the old
-	// name is still in place. Handles the case where the user ran `ddev start`
-	// (as `craft-starter`) before `make create` (which changes the name).
-	try {
-		const { execSync } = await import('child_process');
-		execSync('ddev delete -Oy', { cwd: ROOT, stdio: 'ignore' });
-	} catch {
-		/* no project to delete — fresh install */
-	}
-
 	s.start('Updating DDEV config');
 	const preservedDdevSidecar = updateDdevConfig(project, { useCritical, database, craftProfile });
+	if (syncMode) localSyncSettings().save(syncMode);
 	s.stop('DDEV config updated');
 	if (preservedDdevSidecar)
 		p.log.warn(`Preserved customized ${preservedDdevSidecar}; remove it manually to fully disable Chromium wiring.`);
@@ -436,13 +350,12 @@ async function main() {
 	});
 	s.stop('.env generated');
 
-	s.start('Reconciling hosting and Redis files');
+	s.start('Checking hosting settings');
 	const preservedCloudConfig = reconcileCraftCloudConfig({
 		enabled: selectedHosting.value === 'craft-cloud',
 		phpVersion: project.phpVersion,
 	});
-	if (!useRedisCache) removeRedisAddonFiles();
-	s.stop('Hosting and Redis files reconciled');
+	s.stop('Hosting settings checked');
 	if (preservedCloudConfig) {
 		p.log.warn(
 			selectedHosting.value === 'craft-cloud'
@@ -467,8 +380,8 @@ async function main() {
 	const category = translationCategory || 'site';
 	scaffoldTranslations(sites, category, { craftProfile });
 	const preservedTranslations = cleanUnusedTranslations(sites, {
-		previousSites: previousManifest?.sites || [],
-		previousCategory: previousManifest?.translationCategory || 'site',
+		previousSites: [],
+		previousCategory: 'site',
 		category,
 		craftProfile,
 	});
@@ -476,12 +389,7 @@ async function main() {
 	for (const translation of preservedTranslations) p.log.warn(`Preserved customized ${translation}.`);
 
 	// Copy CP rebrand assets (login logo + site icon)
-	if (craftProfile.features.rebrandAssets) syncRebrandAssets({ craftProfile, overwrite: true });
-
-	// Write sites config for the PHP project config script to read
-	const tmpDir = `${ROOT}/cli/tmp`;
-	fs.mkdirSync(tmpDir, { recursive: true });
-	fs.writeFileSync(`${tmpDir}/sites.json`, JSON.stringify(sites, null, 2));
+	if (craftProfile.features.rebrandAssets) syncRebrandAssets({ craftProfile, overwrite: false });
 
 	if (project.weekStartDay !== undefined) {
 		// Always rewrite so re-running with a different choice (Sunday → Monday
@@ -493,6 +401,8 @@ async function main() {
 	}
 
 	// -- Install pipeline ----------------------------------------------------
+	writeSetupManifest(buildSetupManifest(state));
+	fs.rmSync(scaffoldFile, {force: true});
 	const steps = buildInstallSteps({
 		project,
 		selectedLr,
@@ -518,13 +428,12 @@ async function main() {
 		} catch (err) {
 			s.error(step.msg);
 			p.log.error(err.message);
-			p.cancel('Installation failed. Fix the error above and re-run: make create → Resume setup');
+			p.cancel('Installation failed. Fix the error above and run make install to resume');
 			process.exit(1);
 		}
 	}
 
 	markSetupComplete();
-	fs.rmSync(`${ROOT}/cli/tmp`, { recursive: true, force: true });
 
 	const hasPlaceholders = Boolean(servdCredentials?.placeholder);
 	outro({

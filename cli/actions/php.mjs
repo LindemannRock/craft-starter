@@ -12,6 +12,7 @@
  */
 
 import fs from 'fs';
+import {ddevDocument, serializeDdev} from './ddev.mjs';
 import path from 'path';
 import { ROOT } from '../paths.mjs';
 import { resolveCraftProfile } from '../config/craft-profiles.mjs';
@@ -28,19 +29,22 @@ export function setPhpVersion(version, { craftProfile, root = ROOT } = {}) {
 	const ddevPath = path.join(root, '.ddev', 'config.yaml');
 	const composerPath = path.join(root, 'composer.json');
 
-	// .ddev/config.yaml — single line replacement
-	if (fs.existsSync(ddevPath)) {
-		let ddev = fs.readFileSync(ddevPath, 'utf-8');
-		ddev = ddev.replace(/^php_version: ".*"$/m, `php_version: "${version}"`);
-		fs.writeFileSync(ddevPath, ddev);
-	}
-
-	// composer.json — parse + write
-	if (fs.existsSync(composerPath)) {
-		const composer = JSON.parse(fs.readFileSync(composerPath, 'utf-8'));
-		composer.config ??= {};
-		composer.config.platform ??= {};
-		composer.config.platform.php = version;
+	// Parse both documents before writing either one.
+	const composer = JSON.parse(fs.readFileSync(composerPath, 'utf8'));
+	const original = fs.readFileSync(ddevPath, 'utf8');
+	const doc = ddevDocument(original);
+	doc.set('php_version', version);
+	doc.get('php_version', true).type = 'QUOTE_DOUBLE';
+	const yaml = serializeDdev(doc);
+	if (ddevDocument(yaml).get('php_version') !== version) throw new Error('Unable to set the DDEV PHP version.');
+	composer.config ??= {};
+	composer.config.platform ??= {};
+	composer.config.platform.php = version;
+	fs.writeFileSync(ddevPath, yaml);
+	try {
 		fs.writeFileSync(composerPath, JSON.stringify(composer, null, '\t') + '\n');
+	} catch (error) {
+		fs.writeFileSync(ddevPath, original);
+		throw error;
 	}
 }

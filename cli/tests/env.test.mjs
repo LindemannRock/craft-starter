@@ -132,32 +132,6 @@ describe('profile-aware environment generation', () => {
 	it('writes Laravel application, database, and mail variables for Craft 6', () => {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-env-v6-'));
 		tempDirs.push(root);
-		const templatePath = path.join(root, 'cli/templates/platforms/craft6/env.example');
-		fs.mkdirSync(path.dirname(templatePath), { recursive: true });
-		fs.writeFileSync(
-			templatePath,
-			[
-				'APP_NAME=',
-				'APP_ENV=',
-				'APP_KEY=',
-				'APP_DEBUG=',
-				'APP_URL=',
-				'APP_LOCALE=',
-				'CRAFT_TIMEZONE=',
-				'CP_TRIGGER=',
-				'SYSTEM_NAME=',
-				'DB_CONNECTION=',
-				'DB_PORT=',
-				'DB_SEARCH_PATH=',
-				'PRIMARY_SITE_URL=',
-				'PRIMARY_SITE_LANGUAGE=',
-				'PRIMARY_TRANSLATION_CATEGORY=',
-				'MAIL_FROM_ADDRESS=',
-				'MAIL_FROM_NAME=',
-				'MAIL_TEST_TO_ADDRESS=',
-				'',
-			].join('\n'),
-		);
 		generateEnvFile({
 			root,
 			craftProfile: 'craft6',

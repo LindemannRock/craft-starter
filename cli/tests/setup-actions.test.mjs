@@ -6,7 +6,7 @@ import {updateComposer} from '../actions/composer.mjs';
 import {syncRebrandAssets} from '../actions/assets.mjs';
 import {updateDdevConfig} from '../actions/ddev.mjs';
 import {updatePackageJson} from '../actions/packageJson.mjs';
-import {buildCraftInstallArgs, buildCraftInstallCommand, cleanInstallArtifacts} from '../actions/install.mjs';
+import {buildCraftInstallArgs, runCraftInstaller, installationState} from '../actions/install.mjs';
 import {scaffoldTranslations, cleanUnusedTranslations} from '../actions/sites.mjs';
 import {cleanUnusedPluginConfigs, pluginInstallArgs, validatePluginEditions} from '../actions/plugins.mjs';
 import {HOSTING_OPTIONS, LR_PLUGINS, THIRD_PARTY_PLUGINS} from '../config/plugins.mjs';
@@ -45,7 +45,7 @@ describe('generator-owned dependencies', () => {
 		);
 		const composer = JSON.parse(fs.readFileSync(path.join(root, 'composer.json'), 'utf-8'));
 		expect(composer.require['acme/custom-package']).toBe('^1.0');
-		expect(composer.require['verbb/formie']).toBeUndefined();
+		expect(composer.require['verbb/formie']).toBe('^3.0');
 		expect(composer['require-dev']['acme/dev-tool']).toBe('^2.0');
 		expect(composer.autoload['psr-4']).toEqual({'Acme\\': 'src/'});
 		expect(composer.scripts).toEqual({test: 'php test.php'});
@@ -90,7 +90,7 @@ describe('generator-owned dependencies', () => {
 		const composer = JSON.parse(fs.readFileSync(path.join(root, 'composer.json'), 'utf-8'));
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'));
 		expect(composer.require).toMatchObject({
-			'craftcms/cms': '^6.0.0-beta.4',
+			'craftcms/cms': '6.0.0-beta.4',
 			'laravel/framework': '^13.17',
 		});
 		expect(composer.require['nystudio107/craft-vite']).toBeUndefined();
@@ -111,8 +111,8 @@ describe('Craft install commands', () => {
 	};
 
 	it('uses Symfony option names for Craft 6', () => {
-		const command = buildCraftInstallCommand(project, {craftProfile: 'craft6'});
-		expect(command).toContain("'php' 'craft' 'install' '--no-interaction'");
+		const command = buildCraftInstallArgs(project, {craftProfile: 'craft6'}).join(' ');
+		expect(command).toContain("php craft install --no-interaction");
 		expect(command).toContain('--siteName=');
 		expect(command).toContain('--siteUrl=');
 		expect(command).not.toContain('--site-name=');
@@ -133,20 +133,26 @@ describe('Craft install commands', () => {
 		]);
 	});
 
-	it('cleans host dependency artifacts before installing inside DDEV', () => {
-		const root = tempProject();
-		for (const directory of ['node_modules', 'vendor', 'config/project']) {
-			fs.mkdirSync(path.join(root, directory), {recursive: true});
-			fs.writeFileSync(path.join(root, directory, '.stale'), 'stale');
-		}
-		for (const lockFile of ['composer.lock', 'package-lock.json']) {
-			fs.writeFileSync(path.join(root, lockFile), '{}');
-		}
+	it('preserves passphrases in raw argv and withholds command output on failure', () => {
+		const password = "rainy night's test!";
+		const args = buildCraftInstallArgs({...project, adminPassword: password});
+		let received;
+		const run = (cmd, params, opts) => {
+			received = {cmd, params, opts};
+			return {status: 1, stderr: password, stdout: password};
+		};
+		expect(() => runCraftInstaller(args, run)).toThrow(/^Craft installation failed\. Review local application logs\. Installer output was withheld to protect credentials\.$/);
+		expect(received.params).toEqual(['exec', '--raw', '--', ...args]);
+		expect(received.params).toContain('--password=' + password);
+		expect(received.opts.stdio).toBe('ignore');
+	});
 
-		cleanInstallArtifacts({root, craftProfile: 'craft5'});
-
-		for (const artifact of ['node_modules', 'vendor', 'config/project', 'composer.lock', 'package-lock.json']) {
-			expect(fs.existsSync(path.join(root, artifact))).toBe(false);
+	it('allows installation only after a successful explicit empty result', () => {
+		for (const status of ['empty', 'installed']) {
+			expect(installationState('craft5', () => ({status: 0, stdout: 'CRAFT_INSTALL_STATE=' + status}))).toBe(status);
+		}
+		for (const result of [{status: 1, stdout: 'CRAFT_INSTALL_STATE=empty'}, {status: 0, stdout: ''}, {status: 0, stdout: 'CRAFT_INSTALL_STATE=unknown'}]) {
+			expect(() => installationState('craft6', () => result)).toThrow(/Cannot confirm/);
 		}
 	});
 });
@@ -178,7 +184,20 @@ describe('generated DDEV sidecars', () => {
 		const config = fs.readFileSync(path.join(paths.root, '.ddev/config.yaml'), 'utf-8');
 		expect(config).toContain('type: craftcms');
 		expect(config).toContain('docroot: web');
-		expect(config).toContain('upload_dirs:\n    - web/assets\n    - storage\n');
+		expect(config).toContain('upload_dirs:\n    - assets\n    - cpresources\n    - ../vendor\n    - ../node_modules\n    - ../storage/logs\n    - ../storage/backups\n');
+	});
+
+	it('writes the managed database guidance once and preserves custom comments', () => {
+		const paths = prepareDdevProject('managed: true\n');
+		const file = path.join(paths.root, '.ddev/config.yaml');
+		const apply = () => updateDdevConfig({name: 'demo', timezone: 'UTC'}, paths);
+		apply();
+		apply();
+		const config = fs.readFileSync(file, 'utf8');
+		expect(config.match(/Craft 5 starter options/g)).toHaveLength(1);
+		fs.writeFileSync(file, config.replace('Craft 5 starter options', 'Hosting team instructions'));
+		apply();
+		expect(fs.readFileSync(file, 'utf8')).toContain('Hosting team instructions');
 	});
 
 	it('applies the Craft 6 Laravel DDEV layout', () => {
@@ -187,9 +206,9 @@ describe('generated DDEV sidecars', () => {
 		const config = fs.readFileSync(path.join(paths.root, '.ddev/config.yaml'), 'utf-8');
 		expect(config).toContain('type: laravel');
 		expect(config).toContain('docroot: public');
-		expect(config).toContain('# Craft 6 beta profile options: MySQL 8.4 or PostgreSQL 18.');
+		expect(config).toContain('# Craft 6 beta (experimental) options: MySQL 8.4 (default) or 8.0, PostgreSQL 18, 17 or 16.');
 		expect(config).not.toContain('# Craft 5 requires:');
-		expect(config).toContain('upload_dirs:\n    - public/assets\n    - storage\n');
+		expect(config).toContain('upload_dirs:\n    - assets\n    - vendor\n    - ../vendor\n    - ../node_modules\n    - ../storage/logs\n    - ../storage/backups\n');
 	});
 
 	it('preserves a customized sidecar when critical CSS is disabled', () => {
@@ -287,6 +306,10 @@ describe('plugin edition plan', () => {
 			'lite',
 			'pro',
 		]);
+		const scout = plugins.find(({handle}) => handle === 'scout');
+		expect(scout.editions.map(({value}) => value)).toEqual(['standard', 'pro']);
+		expect(scout.defaultEdition).toBe('standard');
+		expect(fs.existsSync(new URL('../templates/plugins/' + scout.config, import.meta.url))).toBe(true);
 		expect(plugins.find(({handle}) => handle === 'imager-x')?.editions.map(({value}) => value)).toEqual([
 			'lite',
 			'pro',

@@ -12,40 +12,24 @@
 
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { registrySource, templateSource } from '../config/releases.mjs';
+import { SOURCE_CHECKOUT, TEMPLATE_DIR } from '../paths.mjs';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { LR_PLUGINS, THIRD_PARTY_PLUGINS } from '../config/plugins.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATES_DIR = path.join(__dirname, '..', 'templates', 'plugins');
 const BASE_CONFIG = {
 	value: 'lindemannrock/craft-plugin-base',
 	label: 'LindemannRock Base',
 	config: 'lindemannrock-base.php',
 };
 
-async function getPackageSource(packageName) {
-	try {
-		const res = await fetch(`https://repo.packagist.org/p2/${packageName}.json`, { signal: AbortSignal.timeout(15_000) });
-		if (!res.ok) return null;
-		const data = await res.json();
-		const versions = data.packages?.[packageName] || [];
-		const stable = versions
-			.filter((v) => !v.version.includes('dev') && !v.version.includes('alpha') && !v.version.includes('beta') && !v.version.includes('RC'))
-			.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
-		return stable[0] || null;
-	} catch {
-		return null;
-	}
-}
-
-async function fetchPluginConfig(sourceUrl, ref) {
+async function fetchPluginConfig(sourceUrl, ref, filename) {
 	if (!sourceUrl?.includes('github.com')) return null;
 	const match = sourceUrl.match(/github\.com\/([^/]+\/[^/.]+)/);
 	if (!match) return null;
 	const repo = match[1];
-	const paths = ['src/config.php', 'src/config/config.php'];
+	const paths = ['src/config.php', 'src/config/config.php', 'config/' + filename];
 	for (const p of paths) {
 		try {
 			const res = await fetch(`https://raw.githubusercontent.com/${repo}/${ref}/${p}`, { signal: AbortSignal.timeout(15_000) });
@@ -113,7 +97,7 @@ const s = p.spinner();
 
 for (const pkgName of selected) {
 	const plugin = plugins.find((pl) => pl.value === pkgName);
-	const templatePath = path.join(TEMPLATES_DIR, plugin.config);
+	const templatePath = path.join(TEMPLATE_DIR, plugin.config);
 	const exists = fs.existsSync(templatePath);
 
 	if (exists) {
@@ -128,20 +112,32 @@ for (const pkgName of selected) {
 	}
 
 	s.start(`Fetching ${plugin.label}`);
-	const details = await getPackageSource(pkgName);
-	if (!details) {
-		s.stop(pc.red(`${plugin.label} — could not fetch from Packagist`));
+	let source = templateSource(plugin);
+	if (!source && SOURCE_CHECKOUT) {
+		try {
+			source = await registrySource(plugin, 5);
+		} catch (error) {
+			s.stop(pc.red(plugin.label + ' — ' + error.message));
+			process.exitCode = 1;
+			continue;
+		}
+	}
+	if (!source) {
+		process.exitCode = 1;
+		s.stop(pc.red(`${plugin.label} — no verified source. Check the registry baseline or install the selected release first.`));
 		continue;
 	}
 
-	const upstreamContent = await fetchPluginConfig(details.source?.url, details.source?.reference);
+	const upstreamContent = await fetchPluginConfig(source.url, source.reference, plugin.config);
 	const content = upstreamContent ? applyStarterOverrides(plugin, upstreamContent) : null;
 	if (content) {
+		fs.mkdirSync(TEMPLATE_DIR, { recursive: true });
 		fs.writeFileSync(templatePath, content);
 		s.stop(`${plugin.label} — ${pc.green('fetched')} → ${plugin.config}`);
 	} else {
-		s.stop(pc.yellow(`${plugin.label} — no config.php found in src/`));
+		process.exitCode = 1;
+		s.stop(pc.yellow(`${plugin.label} — no matching config template found`));
 	}
 }
 
-p.outro(pc.green('Done.'));
+p.outro(process.exitCode ? pc.yellow('Some configs could not be fetched.') : pc.green('Done.'));

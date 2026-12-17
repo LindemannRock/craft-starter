@@ -3,7 +3,7 @@ import {executeRepair, REPAIR_ACTIONS} from '../scripts/repair.mjs';
 
 describe('repair picker actions', () => {
 	it('keeps every useful repair operation discoverable', () => {
-		expect(REPAIR_ACTIONS.map(({value}) => value)).toEqual(['dependencies', 'logs', 'vite', 'runtime']);
+		expect(REPAIR_ACTIONS.map(({value}) => value)).toEqual(['sync', 'dependencies', 'logs', 'vite', 'runtime']);
 	});
 
 	it.each([
@@ -24,10 +24,15 @@ describe('repair picker actions', () => {
 			return 0;
 		});
 
-		expect(await executeRepair('runtime', {run, nuke, craftProfile: 'craft6'})).toBe(0);
-		expect(calls).toEqual(['nuke:craft6', 'make:install']);
+		expect(await executeRepair('runtime', {run, nuke, preflight: async () => calls.push('preflight'), craftProfile: 'craft6'})).toBe(0);
+		expect(calls).toEqual(['preflight', 'nuke:craft6', 'make:install']);
 	});
 
+	it('never deletes the database after a failed preflight', async () => {
+		const nuke = vi.fn();
+		await expect(executeRepair('runtime', {nuke, preflight: async () => { throw new Error('incomplete'); }})).rejects.toThrow('incomplete');
+		expect(nuke).not.toHaveBeenCalled();
+	});
 	it('rejects unknown actions', async () => {
 		await expect(executeRepair('unknown')).rejects.toThrow('Unknown repair action');
 	});

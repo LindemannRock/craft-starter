@@ -10,15 +10,17 @@
  * @license MIT
  */
 
+import {availableReleases, supportsCraftMajor} from '../config/releases.mjs';
+import {readSetupManifest} from '../actions/setupManifest.mjs';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { CLI_DIR, SOURCE_CHECKOUT, TEMPLATE_DIR } from '../paths.mjs';
+import { CONFIG_FILE, saveProjectPlugins } from '../config/project.mjs';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { LR_PLUGINS, THIRD_PARTY_PLUGINS } from '../config/plugins.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PLUGINS_FILE = path.join(__dirname, '../config/plugins.mjs');
+const PLUGINS_FILE = path.join(CLI_DIR, 'config/plugins.mjs');
 
 async function searchPackagist(query) {
 	try {
@@ -36,10 +38,8 @@ async function searchPackagist(query) {
 
 async function getPackageDetails(name) {
 	try {
-		const res = await fetch(`https://repo.packagist.org/p2/${name}.json`, { signal: AbortSignal.timeout(15_000) });
-		if (!res.ok) return null;
-		const data = await res.json();
-		const versions = data.packages?.[name] || [];
+		const major = readSetupManifest()?.craft.major ?? 5;
+		const versions = (await availableReleases(name)).filter(v => supportsCraftMajor(v.require?.['craftcms/cms'], major));
 		const stable = versions
 			.filter(
 				(v) =>
@@ -206,7 +206,7 @@ while (true) {
 	s.stop('Details fetched');
 
 	if (!details) {
-		p.log.warn('Could not fetch package details. Pick another.');
+		p.log.warn('No verified release for this Craft major. Check package metadata or add a reviewed override.');
 		continue;
 	}
 	packageName = choice;
@@ -315,6 +315,7 @@ const hasConfig = await p.confirm({
 if (p.isCancel(hasConfig)) process.exit(0);
 
 let configFile = null;
+let pendingTemplate = null;
 if (hasConfig) {
 	configFile = await p.text({
 		message: 'Config filename',
@@ -322,19 +323,21 @@ if (hasConfig) {
 		defaultValue: `${pluginHandle || handle}.php`,
 	});
 	if (p.isCancel(configFile)) process.exit(0);
+	if (!/^[\w.-]+\.php$/.test(configFile)) throw new Error('Expected a PHP filename.');
+
 
 	// Try to fetch the plugin's default config.php from GitHub
-	const templatePath = path.join(__dirname, '..', 'templates', 'plugins', configFile);
+	const templatePath = path.join(TEMPLATE_DIR, configFile);
 	if (fs.existsSync(templatePath)) {
-		p.log.info(`Template already exists at cli/templates/plugins/${configFile} — keeping existing.`);
+		p.log.info(`Template already exists at ${path.relative(process.cwd(), TEMPLATE_DIR)}/${configFile} — keeping existing.`);
 	} else {
 		s.start('Fetching default config.php from GitHub');
-		const configContent = await fetchPluginConfig(details.source?.url, details.source?.reference);
+		const configContent = version === suggestedConstraint && details.source?.reference ? await fetchPluginConfig(details.source.url, details.source.reference) : null;
 		if (configContent) {
-			fs.writeFileSync(templatePath, configContent);
-			s.stop(`Fetched config.php → cli/templates/plugins/${configFile}`);
+			pendingTemplate = configContent;
+			s.stop(`Fetched config.php → ${path.relative(process.cwd(), TEMPLATE_DIR)}/${configFile}`);
 		} else {
-			s.stop(pc.yellow(`No config.php found. Create cli/templates/plugins/${configFile} manually.`));
+			s.stop(pc.yellow(`No config.php found. Create ${path.relative(process.cwd(), TEMPLATE_DIR)}/${configFile} manually.`));
 		}
 	}
 }
@@ -381,6 +384,18 @@ const confirm = await p.confirm({
 });
 if (p.isCancel(confirm) || !confirm) {
 	p.outro('Cancelled.');
+	process.exit(0);
+}
+
+if (pendingTemplate) {
+	fs.mkdirSync(TEMPLATE_DIR, {recursive: true});
+	fs.writeFileSync(path.join(TEMPLATE_DIR, configFile), pendingTemplate, {flag: 'wx'});
+}
+
+if (!SOURCE_CHECKOUT) {
+	const { value, ...settings } = entry;
+	saveProjectPlugins({ [value]: settings });
+	p.outro(pc.green(`Added ${value} to ${CONFIG_FILE}.`));
 	process.exit(0);
 }
 
@@ -442,5 +457,5 @@ fs.writeFileSync(PLUGINS_FILE, content);
 p.outro(pc.green(`${entry.label} added to ${list === 'lr' ? 'LR' : 'third-party'} plugins.`));
 
 if (hasConfig) {
-	p.log.info(`Don't forget to create: cli/templates/plugins/${configFile}`);
+	p.log.info(`Don't forget to create: ${path.relative(process.cwd(), TEMPLATE_DIR)}/${configFile}`);
 }

@@ -1,5 +1,8 @@
 # Deployment
 
+Commit both lockfiles, .npmrc, .craft-starter.json and craft-starter.config.json. Keep the exact .craft-starter/*.tgz file in Git while package.json references it. Use `npm ci --include=dev` in the build stage with Node 22.13+ on the 22 line or Node 24+. Run `make verify` with the target environment available. It checks required keys and placeholders. Test service credentials and connectivity separately.
+
+
 This starter is configured for **local development with DDEV**. For staging and production, set environment variables through your hosting provider's dashboard (Servd, Craft Cloud, Vercel, etc.) rather than committing a `.env` file.
 
 > This deployment guide currently covers the production-ready Craft 5 profile. The Craft 6 beta profile is exposed for local scaffolding tests only; hosting integrations remain disabled there until they are verified against a stable Craft 6 release.

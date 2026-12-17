@@ -8,8 +8,35 @@
  */
 
 import path from 'path';
+import { DDEV_CLI_DIR } from '../paths.mjs';
 
 export const DEFAULT_CRAFT_PROFILE_ID = 'craft5';
+
+// DDEV resolves upload_dirs relative to the active document root.
+export const DDEV_UPLOAD_DIRS = Object.freeze([
+	'assets', 'cpresources', '../vendor', '../node_modules', '../storage/logs', '../storage/backups',
+]);
+
+// Preserve the original 'mysql' identifier in committed setup manifests.
+// It means MySQL 8.0 for Craft 5 and MySQL 8.4 for Craft 6.
+function databaseChoices(legacyMySQL) {
+	const mysql = version => Object.freeze({
+		value: version === legacyMySQL ? 'mysql' : 'mysql-' + version,
+		label: 'MySQL ' + version,
+		hint: version === '8.4' ? 'Starter default' : 'Match existing MySQL 8.0 hosting',
+		ddevType: 'mysql', ddevVersion: version,
+		craftDriver: 'mysql', craftPort: '3306', craftSchema: '',
+	});
+	const postgres = version => Object.freeze({
+		value: version === '18' ? 'postgres' : 'postgres-' + version,
+		label: 'PostgreSQL ' + version,
+		hint: version === '18' ? 'Preferred PostgreSQL option' : 'Match hosting',
+		ddevType: 'postgres', ddevVersion: version,
+		craftDriver: 'pgsql', craftPort: '5432', craftSchema: 'public',
+	});
+	const options = Object.freeze([mysql('8.4'), mysql('8.0'), postgres('18'), postgres('17'), postgres('16')]);
+	return Object.freeze({default: options[0].value, options});
+}
 
 export const CRAFT_PROFILES = Object.freeze({
 	craft5: Object.freeze({
@@ -34,65 +61,28 @@ export const CRAFT_PROFILES = Object.freeze({
 			}),
 		}),
 		php: Object.freeze({
-			default: '8.3',
+			default: '8.5',
 			options: Object.freeze([
-				{value: '8.5', label: '8.5', hint: 'latest stable'},
+				{value: '8.5', label: '8.5', hint: 'starter default'},
 				{value: '8.4', label: '8.4', hint: 'supported by Craft 5.9+'},
-				{value: '8.3', label: '8.3', hint: 'starter default'},
+				{value: '8.3', label: '8.3', hint: 'match hosting'},
 				{value: '8.2', label: '8.2', hint: 'Craft 5 minimum'},
 			]),
 		}),
-		database: Object.freeze({
-			default: 'mysql',
-			options: Object.freeze([
-				{
-					value: 'mysql',
-					label: 'MySQL 8.0',
-					hint: 'Default for most Craft projects',
-					ddevType: 'mysql',
-					ddevVersion: '8.0',
-					craftDriver: 'mysql',
-					craftPort: '3306',
-					craftSchema: '',
-				},
-				{
-					value: 'postgres',
-					label: 'PostgreSQL 18',
-					hint: 'Latest stable PostgreSQL',
-					ddevType: 'postgres',
-					ddevVersion: '18',
-					craftDriver: 'pgsql',
-					craftPort: '5432',
-					craftSchema: 'public',
-				},
-				{
-					value: 'postgres-16',
-					label: 'PostgreSQL 16',
-					hint: 'Craft 5 baseline',
-					ddevType: 'postgres',
-					ddevVersion: '16',
-					craftDriver: 'pgsql',
-					craftPort: '5432',
-					craftSchema: 'public',
-				},
-			]),
-		}),
+		database: databaseChoices('8.0'),
 		ddev: Object.freeze({
 			projectType: 'craftcms',
 			docroot: 'web',
-			uploadDirs: Object.freeze(['web/assets', 'storage']),
+			uploadDirs: DDEV_UPLOAD_DIRS,
 			databaseComments: Object.freeze([
-				'Craft 5 requires: MySQL 8.0.36+, MariaDB 10.4.6+, or PostgreSQL 16+.',
-				'MySQL 8.0 is the Servd default. To switch:',
-				'  PostgreSQL: type: postgres, version: "16"',
-				'  MariaDB:    type: mariadb,  version: "10.11"',
-				'Run `ddev delete -Oy && ddev start` after changing.',
+				'Craft 5 starter options: MySQL 8.4 (default) or 8.0, PostgreSQL 18, 17 or 16.',
+				'Match hosting. Back up the database and plan a migration before changing versions or engines.',
 			]),
 		}),
 		commands: Object.freeze({
 			pluginInstall: Object.freeze(['php', 'craft', 'plugin/install']),
-			editionInspector: Object.freeze(['php', 'cli/scripts/inspect-plugin-editions.php']),
-			projectConfigurator: Object.freeze(['php', 'cli/scripts/configure-project.php']),
+			editionInspector: Object.freeze(['php', `${DDEV_CLI_DIR}/scripts/inspect-plugin-editions.php`]),
+			projectConfigurator: Object.freeze(['php', `${DDEV_CLI_DIR}/scripts/configure-project.php`]),
 			schemaVersion: Object.freeze(['php', 'craft', 'project-config/get', 'system.schemaVersion']),
 			projectInstall: Object.freeze(['php', 'craft', 'install']),
 			projectUp: Object.freeze(['php', 'craft', 'up', '--interactive=0']),
@@ -124,8 +114,8 @@ export const CRAFT_PROFILES = Object.freeze({
 			rebrand: 'storage/rebrand',
 			licenseKey: 'config/license.key',
 			runtimeDirectories: Object.freeze(['storage/logs', 'storage/runtime']),
-			envTemplate: 'cli/templates/env.example',
-			translationTemplate: 'cli/templates/translations/site.php',
+			envTemplate: 'templates/env.example',
+			translationTemplate: 'templates/translations/site.php',
 		}),
 		env: Object.freeze({
 			application: Object.freeze({
@@ -209,7 +199,7 @@ export const CRAFT_PROFILES = Object.freeze({
 				beta: Object.freeze({
 					label: 'Beta (experimental)',
 					hint: 'Beta — scaffolding tests only',
-					composerRequire: Object.freeze({'craftcms/cms': '^6.0.0-beta.4'}),
+					composerRequire: Object.freeze({'craftcms/cms': '6.0.0-beta.4'}),
 				}),
 			}),
 		}),
@@ -217,45 +207,21 @@ export const CRAFT_PROFILES = Object.freeze({
 			default: '8.5',
 			options: Object.freeze([{value: '8.5', label: '8.5', hint: 'Craft 6 beta requirement'}]),
 		}),
-		database: Object.freeze({
-			default: 'mysql',
-			options: Object.freeze([
-				{
-					value: 'mysql',
-					label: 'MySQL 8.4',
-					hint: 'Craft 6 recommended local database',
-					ddevType: 'mysql',
-					ddevVersion: '8.4',
-					craftDriver: 'mysql',
-					craftPort: '3306',
-					craftSchema: '',
-				},
-				{
-					value: 'postgres',
-					label: 'PostgreSQL 18',
-					hint: 'Latest stable PostgreSQL',
-					ddevType: 'postgres',
-					ddevVersion: '18',
-					craftDriver: 'pgsql',
-					craftPort: '5432',
-					craftSchema: 'public',
-				},
-			]),
-		}),
+		database: databaseChoices('8.4'),
 		ddev: Object.freeze({
 			projectType: 'laravel',
 			docroot: 'public',
-			uploadDirs: Object.freeze(['public/assets', 'storage']),
+			uploadDirs: Object.freeze(DDEV_UPLOAD_DIRS.map(dir => dir === 'cpresources' ? 'vendor' : dir)),
 			databaseComments: Object.freeze([
-				'Craft 6 beta profile options: MySQL 8.4 or PostgreSQL 18.',
-				'Run `make create` again to select a different database engine.',
+				'Craft 6 beta (experimental) options: MySQL 8.4 (default) or 8.0, PostgreSQL 18, 17 or 16.',
+				'Match hosting. Back up the database and plan a migration before changing versions or engines.',
 			]),
 		}),
 		commands: Object.freeze({
 			pluginInstall: Object.freeze(['php', 'craft', 'plugin:install']),
-			editionInspector: Object.freeze(['php', 'cli/scripts/inspect-plugin-editions-v6.php']),
-			projectConfigurator: Object.freeze(['php', 'cli/scripts/configure-project-v6.php']),
-			schemaVersion: Object.freeze(['php', 'cli/scripts/project-config-value-v6.php', 'system.schemaVersion']),
+			editionInspector: Object.freeze(['php', `${DDEV_CLI_DIR}/scripts/inspect-plugin-editions-v6.php`]),
+			projectConfigurator: Object.freeze(['php', `${DDEV_CLI_DIR}/scripts/configure-project-v6.php`]),
+			schemaVersion: Object.freeze(['php', `${DDEV_CLI_DIR}/scripts/project-config-value-v6.php`, 'system.schemaVersion']),
 			projectInstall: Object.freeze(['php', 'craft', 'install']),
 			projectUp: Object.freeze(['php', 'craft', 'up', '--no-interaction']),
 			setupKeys: Object.freeze(['php', 'artisan', 'key:generate']),
@@ -295,8 +261,8 @@ export const CRAFT_PROFILES = Object.freeze({
 				'storage/logs',
 				'storage/runtime',
 			]),
-			envTemplate: 'cli/templates/platforms/craft6/env.example',
-			translationTemplate: 'cli/templates/translations/site.php',
+			envTemplate: 'templates/platforms/craft6/env.example',
+			translationTemplate: 'templates/translations/site.php',
 		}),
 		env: Object.freeze({
 			application: Object.freeze({
@@ -409,7 +375,7 @@ export const CRAFT_PROFILES = Object.freeze({
 				'public/index.php',
 				'public/robots.txt',
 			]),
-			overlay: 'cli/templates/platforms/craft6/overlay',
+			overlay: 'templates/platforms/craft6/overlay',
 			cleanup: Object.freeze([
 				'app',
 				'bootstrap',

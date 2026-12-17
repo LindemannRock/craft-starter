@@ -37,7 +37,7 @@ export function isDdevDescriptionReady(description) {
 	return description?.raw?.status === 'running' && description?.raw?.services?.web?.status === 'running';
 }
 
-export function isDdevProjectReady({ cwd = ROOT, runner = execFileSync } = {}) {
+export function getDdevDescription({ cwd = ROOT, runner = execFileSync } = {}) {
 	let output = '';
 
 	try {
@@ -50,5 +50,9 @@ export function isDdevProjectReady({ cwd = ROOT, runner = execFileSync } = {}) {
 		output = error?.stdout || '';
 	}
 
-	return isDdevDescriptionReady(parseDdevDescription(output));
+	return parseDdevDescription(output);
+}
+
+export function isDdevProjectReady(options) {
+	return isDdevDescriptionReady(getDdevDescription(options));
 }

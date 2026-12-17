@@ -21,8 +21,7 @@ describe('Craft platform profiles', () => {
 	it('centralizes the Craft 5 architecture and dependencies', () => {
 		const profile = resolveCraftProfile(5);
 		expect(profile.ddev).toMatchObject({ projectType: 'craftcms', docroot: 'web' });
-		expect(profile.database).toMatchObject({ default: 'mysql' });
-		expect(profile.database.options.map(({ value }) => value)).toEqual(['mysql', 'postgres', 'postgres-16']);
+		expect(profile.database.default).toBe('mysql-8.4');
 		expect(profile.paths).toMatchObject({
 			build: 'web/dist',
 			templates: 'templates',
@@ -76,7 +75,7 @@ describe('Craft platform profiles', () => {
 		expect(profile.scaffold.copy).toContain('storage');
 		expect(profile.scaffold.cleanup).toContain('resources');
 		expect(composerConfigForCraftProfile(profile, 'beta')).toMatchObject({
-			require: { 'craftcms/cms': '^6.0.0-beta.4', 'laravel/framework': '^13.17' },
+			require: { 'craftcms/cms': '6.0.0-beta.4', 'laravel/framework': '^13.17' },
 			redis: null,
 		});
 	});

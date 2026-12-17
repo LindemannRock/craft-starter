@@ -15,7 +15,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { ROOT } from '../paths.mjs';
+import { ROOT, CLI_DIR } from '../paths.mjs';
 import { DEFAULT_DATABASE } from '../config/databases.mjs';
 import { craftProjectPath, resolveCraftProfile } from '../config/craft-profiles.mjs';
 import { isSupportedGeoFallback } from '../config/geo-locations.mjs';
@@ -31,6 +31,8 @@ const HEADER_BLOCK_REGEX = /^# -{3,}[\s\S]*?# -{3,}\n\n?/;
  *
  */
 export function generateEnvFile({
+	exclusive = false,
+	emailPlan,
 	project,
 	sites = [],
 	servdCredentials,
@@ -49,7 +51,7 @@ export function generateEnvFile({
 	root = ROOT,
 }) {
 	const profile = resolveCraftProfile(craftProfile);
-	const envSource = craftProjectPath(root, 'envTemplate', profile);
+	const envSource = craftProjectPath(CLI_DIR, 'envTemplate', profile);
 	const envDest = path.join(root, '.env');
 	// Start from a clean copy of the source template, stripping the internal header.
 	// Normalize CRLF → LF defensively so a template accidentally saved with Windows
@@ -209,10 +211,10 @@ export function generateEnvFile({
 			content = removeSection(content, section);
 		}
 	}
-	if (!postmarkToken) {
+	if (!postmarkToken && emailPlan?.type !== 'postmark') {
 		content = removeSection(content, '# Email - Postmark');
 	}
-	if (!smtpCredentials) {
+	if (!smtpCredentials && emailPlan?.type !== 'smtp') {
 		content = removeSection(content, '# Email - SMTP');
 	}
 
@@ -225,7 +227,7 @@ export function generateEnvFile({
 	// Collapse multiple blank lines left behind by removals
 	content = content.replace(/\n{3,}/g, '\n\n');
 
-	fs.writeFileSync(envDest, content);
+	fs.writeFileSync(envDest, content, {flag: exclusive ? 'wx' : 'w', mode: 0o600});
 }
 
 /**

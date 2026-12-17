@@ -10,7 +10,7 @@ const definitions = {
 	reset: {
 		message: 'Restore the committed starter scaffold and delete all generated project state?',
 		run: resetStarterScaffold,
-		done: 'Starter restored. Run `make create` to generate a new project.',
+		done: 'Starter restored. Run `make export DEST=../my-site` to generate a new project.',
 	},
 };
 

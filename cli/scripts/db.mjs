@@ -10,15 +10,12 @@
 
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { spawn } from 'child_process';
 import { cancel } from '../utils/cancel.mjs';
 import { requireProject } from '../utils/preflight.mjs';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..', '..');
+import { ROOT } from '../paths.mjs';
 
 // .gitignore rules: `*.sql.gz` is ignored (disposable dumps),
 // `*.sql.gzip` is the intentional seed-DB exception.
@@ -50,7 +47,7 @@ function buildActions() {
 function runShell(command, args) {
 	return new Promise((resolve) => {
 		const child = spawn(command, args, { stdio: 'inherit' });
-		child.on('exit', (code) => resolve(code ?? 0));
+		child.on('exit', (code) => resolve(code ?? 1));
 	});
 }
 
@@ -119,19 +116,11 @@ async function main() {
 			args.push(`file=${file}`);
 		}
 
-		if (action === 'pull') {
-			const confirm = await p.confirm({
-				message: 'This will overwrite your local database. Continue?',
-				initialValue: false,
-			});
-			if (p.isCancel(confirm) || !confirm) cancel('Cancelled.');
-		}
-
 		p.log.step(`make ${args.join(' ')}`);
 		const code = await runShell('make', args);
 		if (code !== 0) {
 			p.outro(pc.red('Command failed — see output above.'));
-			process.exit(0);
+			process.exit(code || 1);
 		}
 		p.outro(pc.green('Done.'));
 		break;

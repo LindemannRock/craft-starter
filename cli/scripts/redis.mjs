@@ -112,7 +112,7 @@ async function main() {
 	p.intro(pc.bgCyan(pc.black(' Redis ')));
 
 	if (!fs.existsSync(`${ROOT}/.env`)) {
-		p.log.error('No .env file found. Run ' + pc.bold('make create') + ' first.');
+		p.log.error('No .env file found. Run ' + pc.bold('make init-env') + ' first.');
 		process.exit(0);
 	}
 
