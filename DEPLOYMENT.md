@@ -88,7 +88,7 @@ These are set at the application layer (in source control), not at the CDN. Host
 
 ## Email
 
-Email transport is configured in project config during `make create`. The PHP script (`cli/scripts/configure-project.php`) picks a transport based on which env vars are set, in this order:
+Email transport is configured in project config during `make create`. The PHP script (`node_modules/@lindemannrock/craft-cli/scripts/configure-project.php`) picks a transport based on which env vars are set, in this order:
 
 1. **Postmark** — if `POSTMARK_TOKEN` is set and the `craftcms/postmark` plugin is installed
 2. **Generic SMTP** — if `SMTP_HOSTNAME` is set (e.g. Servd SMTP, Mailgun)

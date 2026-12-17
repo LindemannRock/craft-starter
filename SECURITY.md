@@ -32,7 +32,7 @@ Security fixes are issued for the current major release. Please keep the starter
 
 **In scope:**
 
-- Vulnerabilities in the interactive CLI installer (`cli/`) — command injection, path traversal, unsafe handling of user input
+- Vulnerabilities in the interactive CLI installer (`@lindemannrock/craft-cli`) — command injection, path traversal, unsafe handling of user input
 - Insecure defaults in shipped config files (`config/`, `.env.example`, project config templates)
 - Weaknesses in generated secrets, security keys, or environment values
 - Insecure defaults in the security headers module or other shipped modules

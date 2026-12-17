@@ -40,7 +40,6 @@
 		"prettier-plugin-organize-attributes": "^1.0.0",
 		"prettier-plugin-tailwindcss": "^0.7.2",
 		"rollup-plugin-visualizer": "^7.0.1",
-		"svgo": "^4.0.0",
 		"tailwindcss": "^4.1.11",
 		"terser": "^5.43.1",
 		"typescript": "^6.0.2",

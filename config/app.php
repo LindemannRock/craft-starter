@@ -4,7 +4,7 @@
  * Yii/Craft application config.
  *
  * General settings (timezone, devMode, etc.) are auto-read from CRAFT_* env
- * vars — see cli/templates/env.example. Email transport is stored in project
+ * vars — see the Craft CLI env.example template. Email transport is stored in project
  * config (not here) so the CP, Servd's checks, and any other project-config
  * reader all see the same value.
  *
