@@ -1,9 +1,0 @@
-# Native Chromium for critical CSS on all DDEV architectures.
-# DDEV loads matching config files regardless of host CPU.
-
-webimage_extra_packages: [chromium]
-
-web_environment:
-  - CPPFLAGS=-DPNG_ARM_NEON_OPT=0
-  - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-  - PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true

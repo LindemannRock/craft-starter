@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   cli:
-    name: CLI tests
+    name: Starter export
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -20,27 +20,15 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: cli/package-lock.json
-      - name: Install CLI dependencies
-        working-directory: cli
-        run: npm ci
-      - name: Run CLI tests
-        working-directory: cli
-        run: npm test -- --maxWorkers=1
-      - name: Bootstrap a clean export and reinstall from the lockfile
+      - name: Bootstrap a published export and reinstall from the lockfile
         run: |
           make export DEST="$RUNNER_TEMP/site"
           cd "$RUNNER_TEMP/site"
           make help
-          mkdir -p node_modules/@lindemannrock/craft-cli
-          tar -xzf .craft-starter/*.tgz -C node_modules/@lindemannrock/craft-cli --strip-components=1
-          make help
-          mv node_modules "$RUNNER_TEMP/partial-install"
           npm install --ignore-scripts
           npm ci --ignore-scripts
           node_modules/.bin/craft-cli --version
           make help
+          npm run build
           git init -q
-          git add .npmrc .craft-starter/*.tgz craft-starter.config.json
-          git ls-files --error-unmatch .craft-starter/*.tgz
+          git add .npmrc .craft-starter/scaffold.json craft-starter.config.json

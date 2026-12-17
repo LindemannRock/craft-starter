@@ -91,11 +91,11 @@ When it finishes you'll see the site URL, CP URL, login, and a hint about which 
 
 Run `make export` in the starter source checkout. Choose a new destination directory. The export copies the project files and gives the site its own Makefile and `craft-starter.config.json`. The `@lindemannrock/craft-cli` package supplies the standard Make targets, registry and setup templates. Add custom targets to the project Makefile.
 
-By default the export bundles a local npm archive under `.craft-starter/` for testing before publication. Commit that archive with the project while its dependency uses `file:`. Once a CLI version is available on npm, use `make export DEST=../my-project CLI_VERSION=1.0.0` with the published version to pin it directly. A fresh checkout uses npm to bootstrap the pinned CLI. After installation you can also run `npx craft-cli help`.
+The starter pins the CLI release in its Makefile. Use `make export DEST=../my-project CLI_VERSION=1.0.0` to select an exact published version. For pre-release work, clone [Craft CLI](https://github.com/LindemannRock/craft-cli) alongside this repository, run `npm ci --prefix ../craft-cli/cli`, then `make export DEST=../my-project CLI_SOURCE=../craft-cli/cli`. Commit the resulting archive under `.craft-starter/` while the project uses a local file dependency.
 
 Run `make update-cli` in a running DDEV project to select a compatible published release within the installed major. Use `make update-cli CLI_VERSION=1.0.1` for a specific release (add `ALLOW_MAJOR=1` after reviewing a major migration) or `make update-cli CLI_VERSION=file:.craft-starter/next.tgz` for a local package archive. Review and commit `package.json` and `package-lock.json`. An update supplies the new commands and defaults. The project owns its generated Twig templates, installed Composer dependencies and Craft configuration.
 
-In the maintainer checkout, `make registry` edits the shared defaults. In an exported project it edits the local plugin catalog. Each entry in `craft-starter.config.json` is keyed by Composer package name. Supply just the fields you want to override, set a package to `false` to hide it, or provide a handle, label and version to add a plugin.
+In the separate Craft CLI checkout, `make registry` edits the shared defaults. In an exported project it edits the local plugin catalog. Each entry in `craft-starter.config.json` is keyed by Composer package name. Supply just the fields you want to override, set a package to `false` to hide it, or provide a handle, label and version to add a plugin.
 
 ```json
 {
@@ -228,7 +228,7 @@ Doctor commands report errors with a nonzero exit code. Recommendations alone do
 | Stop stuck Vite process | Stop the Vite process inside DDEV                                                                                     |
 | Rebuild local runtime   | Recreate DDEV/database, dependencies, build output, and runtime caches while preserving project source and definition |
 
-Run `make create` only on a fresh export before editing application files or installing packages. Use `make init-env` on a clone missing local settings and restore team secrets before `make install`. This also resumes a pending installation after scaffolding. If scaffolding itself failed, preserve the directory and retry in a new export. See [migration and rollback steps](cli/README.md#migrating-a-copied-cli).
+Run `make create` only on a fresh export before editing application files or installing packages. Use `make init-env` on a clone missing local settings and restore team secrets before `make install`. This also resumes a pending installation after scaffolding. If scaffolding itself failed, preserve the directory and retry in a new export. See [migration and rollback steps](https://github.com/LindemannRock/craft-cli/blob/main/cli/README.md#migrating-a-copied-cli).
 
 ### Starter maintenance
 
@@ -386,7 +386,9 @@ The installer tailors the project to your selections so you don't end up with de
 
 ### Critical CSS
 
-- **Opted in** → `rollup-plugin-critical` kept in `package.json`, ~20 Chromium apt packages added to `.ddev/config.yaml`, `.ddev/config.chromium.yaml` present (applies on every architecture), full `critical-css.twig` partial with Nginx SSI + cookie logic, `GENERATE_CRITICAL_CSS=true` in `.env`, `make build-critical` works
+Off by default. The optional Chromium build dependencies currently produce npm advisories. Review them before enabling this feature.
+
+- **Opted in** → `rollup-plugin-critical` added to `package.json`, ~20 Chromium apt packages added to `.ddev/config.yaml`, `.ddev/config.chromium.yaml` present (applies on every architecture), full `critical-css.twig` partial with Nginx SSI + cookie logic, `GENERATE_CRITICAL_CSS=true` in `.env`, `make build-critical` works
 - **Declined** → all of the above stripped. `make build` is the fast path; `make build-critical` refuses with a clear re-enable message
 - **Craft Cloud** → automatically disabled because its edge does not execute the Nginx SSI directives used by this implementation
 
@@ -452,6 +454,8 @@ Servd and Craft Cloud both prompt for Postmark or generic SMTP when Postmark was
 - Auto-added plugins are labelled `(req. by X)` in the confirmation summary
 
 ## Testing
+
+Run the following in the separate Craft CLI repository with this starter checked out as its sibling `../starter`.
 
 The CLI ships with fast fixture tests for utilities, setup state, plugin editions, translation scaffolding, dependency reconciliation, and project teardown — no DDEV or Craft install needed.
 
