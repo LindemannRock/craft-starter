@@ -128,7 +128,7 @@ export function modeChecks(description, config, root = ROOT) {
 
 // npm writes package.json and the lock inside DDEV. Wait for the exact bytes
 // to reach the host without forcing a flush or resetting the sync session.
-export async function waitForPackageFiles({root = ROOT, run = spawnSync, timeout = 20000} = {}) {
+export async function waitForPackageFiles({root = ROOT, run = spawnSync, timeout = 20000, beforeUpdate = false} = {}) {
 	const files = ['package.json', 'package-lock.json'];
 	const result = run('ddev', ['exec', '--raw', '--', 'sha256sum', ...files],
 		{cwd: root, encoding: 'utf8', timeout: 15000});
@@ -144,6 +144,7 @@ export async function waitForPackageFiles({root = ROOT, run = spawnSync, timeout
 			const local = path.join(root, file);
 			return fs.existsSync(local) && createHash('sha256').update(fs.readFileSync(local)).digest('hex') === expected.get(file);
 		})) return;
+		if (beforeUpdate) throw new Error('Host and DDEV package files differ. Run make doctor-sync before updating.');
 		if (Date.now() >= deadline) throw new Error('npm finished but local files differ. Run make doctor-sync before committing.');
 		await new Promise(resolve => setTimeout(resolve, 300));
 	}

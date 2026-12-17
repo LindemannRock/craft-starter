@@ -14,6 +14,7 @@
 import fs from 'fs';
 import {ddevDocument, serializeDdev} from './ddev.mjs';
 import path from 'path';
+import {reconcileCraftCloudConfig} from './cloud.mjs';
 import { ROOT } from '../paths.mjs';
 import { resolveCraftProfile } from '../config/craft-profiles.mjs';
 
@@ -30,7 +31,10 @@ export function setPhpVersion(version, { craftProfile, root = ROOT } = {}) {
 	const composerPath = path.join(root, 'composer.json');
 
 	// Parse both documents before writing either one.
-	const composer = JSON.parse(fs.readFileSync(composerPath, 'utf8'));
+	const originalComposer = fs.readFileSync(composerPath, 'utf8');
+	const composer = JSON.parse(originalComposer);
+	const cloudPath = path.join(root, 'craft-cloud.yaml');
+	const cloud = fs.existsSync(cloudPath) ? fs.readFileSync(cloudPath, 'utf8') : null;
 	const original = fs.readFileSync(ddevPath, 'utf8');
 	const doc = ddevDocument(original);
 	doc.set('php_version', version);
@@ -43,8 +47,14 @@ export function setPhpVersion(version, { craftProfile, root = ROOT } = {}) {
 	fs.writeFileSync(ddevPath, yaml);
 	try {
 		fs.writeFileSync(composerPath, JSON.stringify(composer, null, '\t') + '\n');
+		if (cloud !== null) {
+			const preserved = reconcileCraftCloudConfig({enabled: true, phpVersion: version, root});
+			return preserved ? 'preserved' : 'updated';
+		}
 	} catch (error) {
 		fs.writeFileSync(ddevPath, original);
+		if (fs.readFileSync(composerPath, 'utf8') !== originalComposer) fs.writeFileSync(composerPath, originalComposer);
+		if (cloud !== null && fs.readFileSync(cloudPath, 'utf8') !== cloud) fs.writeFileSync(cloudPath, cloud);
 		throw error;
 	}
 }

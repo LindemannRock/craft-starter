@@ -255,7 +255,7 @@ if (updates.length === 0) {
 }
 
 if (!SOURCE_CHECKOUT) {
-	saveProjectPlugins(Object.fromEntries(updates.map(({ name, to }) => [name, { version: to }])));
+	saveProjectPlugins(Object.fromEntries(updates.map(({ name, to }) => [name, { version: to }])), ROOT, craftProfile.major);
 	p.outro(pc.green(`Saved ${updates.length} plugin overrides in ${CONFIG_FILE}.`));
 	process.exit(unknown ? 1 : 0);
 }

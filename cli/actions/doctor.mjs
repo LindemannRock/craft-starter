@@ -68,7 +68,7 @@ export function craftChecks(description, {root = ROOT, run = spawnSync} = {}) {
 	if (exists('composer.json')) {
 		const platform = metadata['composer.json'].config?.platform?.php;
 		const cloud = exists('craft-cloud.yaml') ? metadata['craft-cloud.yaml']?.['php-version'] : null;
-		for (const [source, version] of [['Composer', platform], ['Cloud', cloud], ['original setup', manifest?.project?.phpVersion]]) {
+		for (const [source, version] of [['Composer', platform], ['Cloud', cloud]]) {
 			if (version && description.raw.php_version && String(version).split('.').slice(0, 2).join('.') !== description.raw.php_version) {
 				add('warn', source + ' PHP ' + version + ' differs from configured PHP ' + description.raw.php_version + '.');
 			}

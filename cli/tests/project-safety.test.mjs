@@ -143,3 +143,39 @@ it('keeps branches and prereleases out of stable release comparisons', async () 
 	expect(matchesChannel('6.0.0-beta.4', 'beta')).toBe(true);
 	expect(matchesChannel('dev-develop', 'beta')).toBe(false);
 });
+
+it('aligns generated Cloud PHP and preserves customized deployment files', async () => {
+	const {root, read, write} = fixture();
+	const {craftCloudConfig} = await import('../actions/cloud.mjs');
+	write('.ddev/config.yaml', 'php_version: "8.3"\n');
+	write('craft-cloud.yaml', craftCloudConfig('8.3'));
+	expect(setPhpVersion('8.4', {root})).toBe('updated');
+	expect(read('craft-cloud.yaml')).toBe(craftCloudConfig('8.4'));
+	const custom = craftCloudConfig('8.4') + 'app-path: cms\n';
+	write('craft-cloud.yaml', custom);
+	expect(setPhpVersion('8.5', {root})).toBe('preserved');
+	expect(read('craft-cloud.yaml')).toBe(custom);
+});
+
+it('preserves project pins over inherited per-major versions', async () => {
+	const {root} = fixture();
+	const {resolvePluginForCraftProfile} = await import('../config/craft-profiles.mjs');
+	const entry = {value: 'company/example', label: 'Example', handle: 'example', version: '^1', craft: {5: {version: '^2'}}};
+	saveProjectPlugins({[entry.value]: {version: '2.1.0'}}, root);
+	const [plugin] = projectPlugins([entry], root);
+	expect(resolvePluginForCraftProfile(plugin, 5).version).toBe('2.1.0');
+	expect(resolvePluginForCraftProfile(plugin, 6)).toBeNull();
+	expect(entry.craft[5].version).toBe('^2');
+});
+
+it('saves Redis defaults for new clones without inventing a legacy manifest', async () => {
+	const {saveRedisDefaults} = await import('../actions/redis.mjs');
+	const {root} = fixture();
+	saveRedisDefaults(true, true, root);
+	expect(readSetupManifest({root})).toBeNull();
+	writeSetupManifest({schemaVersion: 1, status: 'complete', project: {name: 'test'}}, {root});
+	saveRedisDefaults(true, true, root);
+	expect(readSetupManifest({root})).toMatchObject({project: {name: 'test'}, redis: {cache: true, sessions: true}});
+	saveRedisDefaults(false, false, root);
+	expect(readSetupManifest({root}).redis).toEqual({cache: false, sessions: false});
+});

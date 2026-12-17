@@ -203,6 +203,7 @@ export function generateEnvFile({
 		{ handle: 'search-manager', section: '# Search Manager' },
 		{ handle: 'shortlink-manager', section: '# Shortlink Manager' },
 		{ handle: 'smartlink-manager', section: '# Smartlink Manager' },
+		{ handle: 'scout', section: '# Scout - Algolia' },
 		{ handle: 'cloudflare', section: '# Cloudflare' },
 		{ handle: 'cloudflare', section: '# Cloudflare Turnstile' },
 	];

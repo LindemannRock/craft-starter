@@ -30,6 +30,11 @@ export function projectPlugins(defaults, root = ROOT) {
 			continue;
 		}
 		const plugin = { ...plugins.get(name), ...settings, value: name };
+		// Keep a project pin ahead of inherited per-major defaults.
+		if (settings.version && !settings.craft && plugin.craft) {
+			plugin.craft = Object.fromEntries(Object.entries(plugin.craft).map(([major, fields]) =>
+				[major, fields ? {...fields, version: settings.version} : fields]));
+		}
 		if (!plugin.handle || !plugin.label || !plugin.version) {
 			console.warn(`Skipping incomplete plugin ${name} in ${CONFIG_FILE}. Supply a handle, label and version or remove this override.`);
 			plugins.delete(name);
@@ -41,13 +46,18 @@ export function projectPlugins(defaults, root = ROOT) {
 	return [...plugins.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function saveProjectPlugins(changes, root = ROOT) {
+export function saveProjectPlugins(changes, root = ROOT, major) {
 	const config = readConfig(root);
 	for (const [name, fields] of Object.entries(changes)) {
 		const previous = config.plugins[name];
 		if (fields === false) config.plugins[name] = previous ? {...previous, disabled: true} : false;
 		else {
 			const merged = {...previous, ...fields};
+			if (major && fields.version && previous?.craft?.[major]) {
+				merged.craft = {...previous.craft, [major]: {...previous.craft[major], version: fields.version}};
+				if (previous.version) merged.version = previous.version;
+				else delete merged.version;
+			}
 			if (fields.label && fields.handle && fields.version) delete merged.disabled;
 			config.plugins[name] = merged;
 		}

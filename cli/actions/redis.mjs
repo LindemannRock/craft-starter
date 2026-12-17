@@ -12,6 +12,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import {readSetupManifest, writeSetupManifest} from './setupManifest.mjs';
 import { ROOT } from '../paths.mjs';
 import { composerConfigForCraftProfile } from '../config/craft-profiles.mjs';
 
@@ -181,4 +182,9 @@ export function removeRedisAddonFiles({ root = ROOT } = {}) {
 	for (const candidate of candidates) {
 		fs.rmSync(candidate, { recursive: true, force: true });
 	}
+}
+
+export function saveRedisDefaults(cache, sessions, root = ROOT) {
+	const manifest = readSetupManifest({root});
+	if (manifest) writeSetupManifest({...manifest, redis: {cache, sessions}}, {root});
 }

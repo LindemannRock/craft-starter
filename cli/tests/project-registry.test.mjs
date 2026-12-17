@@ -30,6 +30,13 @@ describe('project registry', () => {
 		expect(projectPlugins([updated], root).map(item => item.handle)).toEqual(['forms']);
 	});
 
+	it('updates the active profile and leaves sibling constraints intact', () => {
+		saveProjectPlugins({[plugin.value]: {...plugin, craft: {5: {version: '^2', hint: 'Five'}, 6: {version: '^3'}}}}, root);
+		saveProjectPlugins({[plugin.value]: {version: '^2.1'}}, root, 5);
+		const entries = projectPlugins([plugin], root);
+		expect(catalogForCraftProfile(entries, 5)[0]).toMatchObject({version: '^2.1', hint: 'Five'});
+		expect(catalogForCraftProfile(entries, 6)[0].version).toBe('^3');
+	});
 	it('preserves malformed config instead of overwriting it', () => {
 		const file = path.join(root, CONFIG_FILE);
 		fs.writeFileSync(file, '{');

@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 starter_cli := node_modules/@lindemannrock/craft-cli/commands.mk
 # A partial npm install may leave rules in place without their dependencies.
-starter_ready := $(shell node -e "try { const r=require('module').createRequire(require('path').resolve('$(starter_cli)')); for (const name of Object.keys(r('./package.json').dependencies)) r.resolve(name); r.resolve('./scripts/prepare-install.mjs'); r.resolve('./commands.mk'); console.log('yes'); } catch {}")
+starter_ready := $(shell node node_modules/@lindemannrock/craft-cli/scripts/check-installed.mjs 2>/dev/null)
 ifeq ($(starter_ready),yes)
 include $(starter_cli)
 else

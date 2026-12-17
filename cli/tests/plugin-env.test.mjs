@@ -12,7 +12,7 @@ afterEach(() => {
 	for (const directory of tempDirs.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
-function generate({ selectedLr = [], geoFallback = null } = {}) {
+function generate({ selectedLr = [], selectedTp = [], geoFallback = null } = {}) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-plugin-env-'));
 	tempDirs.push(root);
 	generateEnvFile({
@@ -27,7 +27,7 @@ function generate({ selectedLr = [], geoFallback = null } = {}) {
 			systemEmail: 'info@example.com',
 		},
 		sites: [{ handle: 'en', language: 'en', name: 'Demo', label: 'English', urlPrefix: '' }],
-		selectedLr,
+		selectedLr, selectedTp,
 		selectedHosting: { value: 'none' },
 		useRedisCache: false,
 		geoFallback,
@@ -79,4 +79,12 @@ describe('LR plugin environment generation', () => {
 			}),
 		).toThrow(/Unsupported local analytics fallback/);
 	});
+});
+
+it('adds blank Algolia keys only for Scout projects', () => {
+	expect(generate()).not.toContain('ALGOLIA_');
+	const env = generate({selectedTp: [{handle: 'scout'}]});
+	for (const key of ['APPLICATION_ID', 'ADMIN_API_KEY', 'SEARCH_API_KEY']) {
+		expect(env).toContain('ALGOLIA_' + key + '=\n');
+	}
 });

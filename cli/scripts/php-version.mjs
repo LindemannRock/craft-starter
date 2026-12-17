@@ -43,11 +43,16 @@ if (!version) {
 }
 
 try {
-	setPhpVersion(version, { craftProfile });
+	const cloud = setPhpVersion(version, { craftProfile });
+	if (cloud === 'updated') p.log.success('Updated PHP in craft-cloud.yaml.');
+	if (cloud === 'preserved') p.log.warn('Preserved custom craft-cloud.yaml. Review its php-version before deploying.');
 } catch (err) {
 	p.log.error(err.message);
 	process.exit(1);
 }
 
 p.log.success(`Updated .ddev/config.yaml + composer.json to PHP ${version}`);
+if (fs.existsSync('composer.lock')) {
+	p.log.info('After restarting, run ddev composer update --lock and ddev composer check-platform-reqs. Review any incompatible dependencies before committing.');
+}
 p.outro('Run ' + pc.bold('ddev restart') + ' to rebuild the web image.');

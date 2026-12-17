@@ -8,7 +8,7 @@ This project uses a pinned local installation of `@lindemannrock/craft-cli`. Ins
 
 New Craft 5 projects default to PHP 8.5 and MySQL 8.4. Match the hosting environment when it differs. Craft 5 offers PHP 8.2 through 8.5. Craft 6 requires PHP 8.5 and its database options remain unverified while Composer blocks setup. Both menus offer MySQL 8.4 or 8.0 and PostgreSQL 18, 17 or 16. DDEV selects the patch release within each series.
 
-Run `make doctor` to see the connected database and PHP versions. Updating the CLI leaves existing projects on their configured versions. Use `make php-version` to change local PHP and the Composer platform, then review dependencies and restart DDEV. Back up the database and plan a separate migration for any database version change.
+Run `make doctor` to see the connected database and PHP versions. Updating the CLI leaves existing projects on their configured versions. Use `make php-version` to change DDEV, Composer and starter-managed Craft Cloud settings. Review customized Cloud files manually. After restarting DDEV, run `ddev composer update --lock` and `ddev composer check-platform-reqs` and resolve incompatible dependencies. Back up the database and plan a separate migration for any database version change.
 
 ## Starting work
 
@@ -20,6 +20,8 @@ Run `make doctor` to see the connected database and PHP versions. Updating the C
 ## Diagnosis and recovery
 
 `make doctor-ddev` checks infrastructure without booting Craft. `make doctor-sync` adds Mutagen diagnostics. `make doctor` also boots the application and queries the database. Third-party startup code can write caches or logs. Both profiles check for pending Project Config changes when external YAML is available. `make verify` reports missing required environment values and TODO placeholders. It cannot validate credentials or guarantee deployment readiness.
+
+Successful `make redis` choices update project defaults in an existing setup manifest. Review that change with the team.
 
 Use `make settings` for local filesystem preferences and `make repair` to review recovery options. Back up changes on both sides before resetting Mutagen. DDEV resolves upload directories relative to the document root. Set the first entry to your real asset directory. File imports can replace the target contents. Never target vendor, node_modules, logs or backups.
 

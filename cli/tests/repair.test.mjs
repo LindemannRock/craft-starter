@@ -37,3 +37,16 @@ describe('repair picker actions', () => {
 		await expect(executeRepair('unknown')).rejects.toThrow('Unknown repair action');
 	});
 });
+
+it('checks both locks and stops before runtime deletion when npm rejects the lock', async () => {
+	const {validateRepairLocks} = await import('../actions/repairLocks.mjs');
+	const nuke = vi.fn();
+	const run = vi.fn((command, args) => {
+		if (args[0] === 'exec') throw new Error('stale npm lock');
+	});
+	await expect(executeRepair('runtime', {nuke, preflight: () => validateRepairLocks(run)})).rejects.toThrow('stale npm lock');
+	expect(run.mock.calls[0][1]).toContain('--check-lock');
+	expect(run.mock.calls[1][1]).toContain('--dry-run');
+	expect(run.mock.calls[2][1].at(-1)).toContain('npm ci --dry-run');
+	expect(nuke).not.toHaveBeenCalled();
+});

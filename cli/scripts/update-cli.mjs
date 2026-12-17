@@ -25,6 +25,7 @@ if (requested) {
 		spec = name + '@' + requested;
 	} else throw new Error('Specify an exact release or a local file:.craft-starter/*.tgz archive.');
 }
+await waitForPackageFiles({beforeUpdate: true});
 const result = spawnSync('ddev', ['exec', '--raw', '--', 'npm', 'install', '-D', '--save-exact', spec, '--include=optional', '--legacy-peer-deps'], {stdio: 'inherit'});
 if (result.status !== 0) process.exit(result.status ?? 1);
 await waitForPackageFiles();

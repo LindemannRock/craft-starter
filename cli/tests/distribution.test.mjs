@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {it, expect} from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +26,24 @@ it('exports a usable package with the consumer Makefile and no source checkout',
 			'scripts/doctor.php', 'README.md', 'LICENSE.md']) expect(fs.existsSync(path.join(dir, file)), file).toBe(true);
 		for (const file of ['tests', 'export.mjs', '.internal']) expect(fs.existsSync(path.join(dir, file))).toBe(false);
 		fs.symlinkSync(path.join(CLI_DIR, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+		const key = 'node_modules/@lindemannrock/craft-cli';
+		const entry = {
+			version: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'))).version,
+			resolved: 'file:' + archive,
+			integrity: 'sha512-' + createHash('sha512').update(fs.readFileSync(path.join(cwd, archive))).digest('base64'),
+		};
+		fs.writeFileSync(path.join(cwd, 'package-lock.json'), JSON.stringify({packages: {'': pkg, [key]: entry}}));
+		const localLock = data => fs.writeFileSync(path.join(cwd, 'node_modules/.package-lock.json'), JSON.stringify({packages: {[key]: data}}));
+		const dispatch = () => execFileSync('make', ['-n', 'help'], {cwd, encoding: 'utf8'});
+		localLock({...entry, resolved: 'file:.craft-starter/previous.tgz'});
+		expect(dispatch()).toContain('npm exec');
+		localLock(entry);
+		expect(dispatch()).not.toContain('npm exec');
+		const packageFile = path.join(dir, 'package.json');
+		const installed = fs.readFileSync(packageFile, 'utf8');
+		fs.writeFileSync(packageFile, JSON.stringify({...JSON.parse(installed), version: '2.0.0'}));
+		expect(dispatch()).toContain('npm exec');
+		fs.writeFileSync(packageFile, installed);
 		expect(execFileSync('make', ['help'], {cwd, encoding: 'utf8'})).toContain('doctor');
 		expect(execFileSync(process.execPath, [path.join(dir, 'bin.mjs'), '--version'], {cwd, encoding: 'utf8'}).trim())
 			.toBe(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version);
@@ -96,3 +115,8 @@ it('records the starter commit and rejects linked files or a configured source e
 		fs.rmSync(temp, {recursive: true, force: true});
 	}
 }, 15000);
+
+it('refuses npm updates before writing when host and DDEV differ', async () => {
+	const stdout = ['package.json', 'package-lock.json'].map(file => '0'.repeat(64) + '  ' + file).join('\n');
+	await expect(waitForPackageFiles({beforeUpdate: true, run: () => ({status: 0, stdout})})).rejects.toThrow('before updating');
+});

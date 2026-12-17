@@ -23,6 +23,7 @@ import { resolveCraftProfile } from '../config/craft-profiles.mjs';
 import {
 	buildRedisEnableSteps,
 	buildRedisRemoveSteps,
+	saveRedisDefaults,
 	deleteRedisEnvironment,
 	getRedisState,
 	writeRedisEnvironment,
@@ -64,6 +65,7 @@ async function enableOrRepair(state, craft) {
 
 	await runSteps(buildRedisEnableSteps(state, { craftProfile: craft, craftReleaseChannel: craft?.channel }));
 	writeRedisEnvironment({ useSessions });
+	saveRedisDefaults(true, useSessions);
 
 	p.log.success(
 		useSessions
@@ -83,6 +85,7 @@ async function changeSessions(state) {
 	if (p.isCancel(confirmed) || !confirmed) cancel('Redis session change cancelled.');
 
 	writeRedisEnvironment({ useSessions });
+	saveRedisDefaults(true, useSessions);
 	p.log.success(
 		useSessions
 			? 'Redis sessions enabled on DB 1.'
@@ -105,6 +108,7 @@ async function removeRedis(state, craft) {
 	// safely falls back to file cache and database-backed sessions.
 	deleteRedisEnvironment();
 	await runSteps(buildRedisRemoveSteps(state, { craftProfile: craft, craftReleaseChannel: craft?.channel }));
+	saveRedisDefaults(false, false);
 	p.log.success('Redis removed; Craft now uses file cache and database-backed sessions.');
 }
 

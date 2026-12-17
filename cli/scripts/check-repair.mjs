@@ -1,3 +1,4 @@
+import {validateRepairLocks} from '../actions/repairLocks.mjs';
 import fs from 'node:fs';
 import {diagnose} from '../actions/doctor.mjs';
 import {readSetupManifest} from '../actions/setupManifest.mjs';
@@ -18,3 +19,4 @@ const {checks} = diagnose('ddev');
 for (const check of checks) {
 	if (check.level === 'error' || check.blocksRepair) throw new Error(check.message);
 }
+validateRepairLocks();
