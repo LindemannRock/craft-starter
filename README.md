@@ -128,7 +128,7 @@ Run `make` (or `make help`) with no arguments to see a grouped, color-coded list
 
 | Command               | Alias | Description                                                                                                                            |
 | --------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `make test`           |       | Run CLI tests in the source checkout                                                                                           |
+| `make test`           |       | Run tests in the separate CLI repo                                                                                             |
 | `make build`          |       | Production build (fast — skips critical CSS)                                                                                           |
 | `make build-critical` |       | Production build + critical CSS (slow — spawns Chromium per page). Only available if you opted in to critical CSS during `make create` |
 | `make favicons`       |       | Generate favicons from `src/img/favicon.svg`                                                                                           |
@@ -165,7 +165,7 @@ Three commands open interactive pickers so you don't have to remember sub-target
 | `make update-craft`    | `craft update all` — Craft CMS + plugins via Craft's updater   |
 | `make update-composer` | `composer update` — latest matching versions                   |
 | `make update-npm`      | Frontend packages in project `node_modules/` (via `npm-check-updates`) |
-| `make update-cli`      | Update the project CLI (source checkout updates CLI tooling)                |
+| `make update-cli`      | Update the project CLI (CLI repo updates tooling)                |
 
 Tip: pick "Craft CMS + plugins" in the picker to see a checklist of available updates (Craft + each plugin) — uncheck anything you want to skip. Selecting all runs `craft update all`; partial selections run `craft update <handle>` for each chosen package.
 
@@ -232,17 +232,7 @@ Run `make create` only on a fresh export before editing application files or ins
 
 ### Starter maintenance
 
-`make reset` is a **starter-maintainer command**, not a normal project recovery command. It restores the starter-owned tracked files from the current `HEAD` commit, deletes the local DDEV database and generated application state, then returns the working tree to the committed scaffold so `make create` can be tested again.
-
-Before running it, commit any starter/CLI work you want to keep. The confirmation is intentionally destructive: generated Craft/Laravel files, `.env`, Project Config, dependency directories, lockfiles, build output, and runtime caches are removed. Normal client projects should use **Reinstall existing project** or **Full reset and create again** from `make create`, or a focused option from `make repair`.
-
-The official `LindemannRock/craft-starter` clone is enabled automatically. A maintained fork must opt in once per local clone:
-
-```bash
-git config --local craft-starter.maintenance true
-```
-
-This flag is stored only in that clone's `.git/config`; it is never committed, pushed, or inherited by projects generated from the fork. Consequently, normal client repositories remain blocked even when they share starter history.
+The starter checkout provides `make help` and `make export`. Test each setup in a fresh disposable export. Run registry maintenance and CLI tests from the [Craft CLI repository](https://github.com/LindemannRock/craft-cli). Run site commands from an exported project.
 
 #### Using a downloaded ZIP
 
@@ -374,7 +364,7 @@ Treat `.craft-starter.json` as generator-managed operational metadata, not as th
 
 ### Versioned Craft profiles
 
-Framework-specific assumptions live in `cli/config/craft-profiles.mjs`: Composer requirements, PHP compatibility, DDEV type/docroot, project paths, database/application environment keys, installer flags, core plugin handles, and command adapters. `make create` currently offers stable Craft 5 and an experimental Craft 6 beta profile, with Craft 5 remaining the default.
+In the Craft CLI repository, framework-specific assumptions live in `cli/config/craft-profiles.mjs`: Composer requirements, PHP compatibility, DDEV type/docroot, project paths, database/application environment keys, installer flags, core plugin handles, and command adapters. `make create` currently offers stable Craft 5 and an experimental Craft 6 beta profile, with Craft 5 remaining the default.
 
 Project architecture and release stability are deliberately separate. The Craft 6 profile materializes the pinned official Laravel scaffold, then applies the starter's frontend/templates through a small profile overlay. Release channels select Composer constraints without duplicating that architecture. Legacy plugin and hosting registry entries are treated as Craft 5-only; entries must opt into another major through a `craft` map.
 
@@ -396,7 +386,7 @@ Off by default. The optional Chromium build dependencies currently produce npm a
 
 - Prompts for how many sites, then per-site: handle, language, URL prefix, display name, label
 - Sites are created via Craft's project-config API (`projectConfig->set()`) — not via YAML patching — with env-var references for `name` and `baseUrl`
-- Translation files are scaffolded per locale under `translations/{lang}/` from `cli/templates/translations/`
+- Translation files are scaffolded per locale under `translations/{lang}/` from the CLI package’s `templates/translations/`
 - Language switcher markup renders as a toggle button for 2 sites, Alpine.js dropdown for 3+
 - RTL detection is language-based (`ar`, `he`, `fa`, `ur`) — no hardcoded `isArabic` checks
 
@@ -436,7 +426,7 @@ Off by default. The optional Chromium build dependencies currently produce npm a
 
 ### Email transport
 
-Configured in project config at install time via `cli/scripts/configure-project.php`, picked in this order:
+Configured in project config at install time via the CLI package’s `scripts/configure-project.php`, picked in this order:
 
 1. **Postmark** if `POSTMARK_TOKEN` set + plugin installed
 2. **Generic SMTP** if `SMTP_HOSTNAME` set; authentication and TLS/SSL/none follow the setup choices
@@ -464,7 +454,7 @@ make test              # fast unit + lifecycle fixture suite
 cd cli && npx vitest   # watch mode (re-runs on save)
 ```
 
-Release/manual validation additionally exercises the full DDEV lifecycle: create, install, every `make repair` action, starter reset, and creation again with changed hosting/Redis/plugin choices.
+Release/manual validation additionally exercises the full DDEV lifecycle: create, install, every `make repair` action, and a fresh export with changed hosting/Redis/plugin choices.
 
 When contributing changes to `cli/utils/` or `cli/actions/`, run `make test` before pushing.
 

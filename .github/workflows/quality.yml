@@ -3,6 +3,8 @@ name: quality
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,18 +19,38 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: starter
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        if: github.event_name == 'pull_request'
+        with:
+          repository: LindemannRock/craft-cli
+          path: craft-cli
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
-      - name: Bootstrap a published export and reinstall from the lockfile
+      - name: Export with CLI source on PRs and the pinned package on main
+        working-directory: starter
         run: |
-          make export DEST="$RUNNER_TEMP/site"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            npm ci --prefix ../craft-cli/cli
+            make export DEST="$RUNNER_TEMP/site" CLI_SOURCE=../craft-cli/cli
+          else
+            make export DEST="$RUNNER_TEMP/site"
+          fi
           cd "$RUNNER_TEMP/site"
           make help
-          npm install --ignore-scripts
+          cp -R . "$RUNNER_TEMP/pristine"
+          npm install --ignore-scripts --legacy-peer-deps=false
           npm ci --ignore-scripts
+          node --input-type=module -e "import {assertFreshScaffold} from './node_modules/@lindemannrock/craft-cli/actions/onboarding.mjs'; assertFreshScaffold(process.env.RUNNER_TEMP + '/pristine')"
           node_modules/.bin/craft-cli --version
           make help
           npm run build
+          node -e "const names = Object.values(require('./web/dist/manifest.json')).map(x => x.name); for (const name of ['vendor', 'mmenu', 'swiper']) if (!names.includes(name)) throw Error(name)"
           git init -q
-          git add .npmrc .craft-starter/scaffold.json craft-starter.config.json
+          git add .npmrc .craft-starter craft-starter.config.json
+          git ls-files --error-unmatch .npmrc .craft-starter/scaffold.json craft-starter.config.json
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then git ls-files --error-unmatch .craft-starter/*.tgz; fi
