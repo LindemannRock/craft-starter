@@ -1,6 +1,6 @@
 # Changelog
 
-## [5.16.0](https://github.com/LindemannRock/craft-starter/compare/v5.15.3...v5.16.0) (2026-12-17)
+## [5.16.0](https://github.com/LindemannRock/craft-starter/compare/v5.15.3...v5.16.0) - 2026-12-17
 
 
 ### Added
