@@ -4,7 +4,6 @@ import manifestSRI from 'vite-plugin-manifest-sri';
 import fullReload from 'vite-plugin-full-reload';
 import viteCompression from 'vite-plugin-compression';
 import { visualizer } from 'rollup-plugin-visualizer';
-import copy from 'rollup-plugin-copy';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -126,18 +125,20 @@ export default defineConfig(async ({ command, mode }) => {
 						},
 					}
 				: null,
-			copy({
-				targets: [
-					{ src: 'src/brand/**/*', dest: sharedAssetsDir },
-					{ src: 'src/cp/**/*', dest: sharedAssetsDir },
-					{ src: 'src/fonts/**/*', dest: sharedAssetsDir },
-					{ src: 'src/icons/**/*', dest: sharedAssetsDir },
-					{ src: 'src/img/**/*', dest: sharedAssetsDir },
-				],
-				hook: 'writeBundle',
-				copyOnce: true,
-				flatten: false,
-			}),
+			{
+				name: 'copy-static-assets',
+				writeBundle() {
+					for (const dir of ['brand', 'cp', 'fonts', 'icons', 'img']) {
+						const source = path.resolve('src', dir);
+						if (fs.existsSync(source)) {
+							fs.cpSync(source, path.join(sharedAssetsDir, dir), {
+								recursive: true,
+								filter: file => !path.basename(file).startsWith('.'),
+							});
+						}
+					}
+				},
+			},
 			criticalPlugin,
 			fullReload(['./templates/**/*', './translations/**/*', './config/*'], { always: true }),
 			viteCompression({

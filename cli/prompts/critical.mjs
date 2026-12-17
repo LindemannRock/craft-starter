@@ -3,7 +3,7 @@
  *
  * Asks whether the user wants above-the-fold CSS generated for their templates.
  * When enabled:
- * - Keeps rollup-plugin-critical in devDependencies
+ * - Adds rollup-plugin-critical in devDependencies
  * - Keeps the critical() block in vite.config.mjs active
  * - Sets GENERATE_CRITICAL_CSS=true in .env (consumed by vite.config.mjs)
  * - Exposes `make build-critical` for explicit generation (`make build` stays fast)
@@ -22,7 +22,7 @@ import {cancel} from '../utils/cancel.mjs';
 export async function promptCritical() {
 	const useCritical = await p.confirm({
 		message: 'Generate critical CSS? (above-the-fold CSS for faster first paint — adds ~7s to builds)',
-		initialValue: true,
+		initialValue: false,
 	});
 	if (p.isCancel(useCritical)) cancel();
 	return useCritical;

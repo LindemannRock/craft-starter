@@ -28,8 +28,8 @@ const craftUpdateLabel = `ddev ${craftUpdateArgs.join(' ')}`;
 const TARGETS = [
 	{ value: 'craft', label: 'Craft CMS + plugins', hint: 'pick which packages to update' },
 	{ value: 'composer', label: 'Composer packages', hint: 'updates all Composer deps' },
-	{ value: 'npm', label: 'Frontend packages', hint: 'vite, tailwind, alpine, etc. (npm-check)' },
-	{ value: 'cli', label: 'CLI tooling', hint: SOURCE_CHECKOUT ? 'scaffolding packages in cli/ (npm-check)' : 'update the project’s Craft Starter CLI' },
+	{ value: 'npm', label: 'Frontend packages', hint: 'vite, tailwind, alpine, etc. (npm-check-updates)' },
+	{ value: 'cli', label: 'CLI tooling', hint: SOURCE_CHECKOUT ? 'scaffolding packages in cli/ (npm-check-updates)' : 'update the project’s Craft Starter CLI' },
 	{ value: 'all', label: 'Everything', hint: 'Craft + plugins + Composer + Frontend + CLI' },
 	{ value: 'cancel', label: pc.red('Cancel') },
 ];

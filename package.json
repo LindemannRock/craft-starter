@@ -29,18 +29,16 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
-		"update": "npm-check --update --ignore @lindemannrock/craft-cli"
+		"update": "ncu -i --install always -x @lindemannrock/craft-cli"
 	},
 	"devDependencies": {
 		"@destination/prettier-plugin-twig": "^2.0.0",
 		"@tailwindcss/vite": "^4.1.11",
 		"@types/node": "^25.6.0",
-		"npm-check": "^6.0.1",
+		"npm-check-updates": "^20.0.2",
 		"prettier": "^3.6.2",
 		"prettier-plugin-organize-attributes": "^1.0.0",
 		"prettier-plugin-tailwindcss": "^0.7.2",
-		"rollup-plugin-copy": "^3.5.0",
-		"rollup-plugin-critical": "^1.0.15",
 		"rollup-plugin-visualizer": "^7.0.1",
 		"svgo": "^4.0.0",
 		"tailwindcss": "^4.1.11",

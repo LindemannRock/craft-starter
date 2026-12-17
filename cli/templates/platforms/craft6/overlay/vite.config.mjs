@@ -4,7 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 import manifestSRI from 'vite-plugin-manifest-sri';
 import viteCompression from 'vite-plugin-compression';
 import { visualizer } from 'rollup-plugin-visualizer';
-import copy from 'rollup-plugin-copy';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -60,15 +59,20 @@ export default defineConfig(({ command, mode }) => {
 						},
 					}
 				: null,
-			copy({
-				targets: ['brand', 'cp', 'fonts', 'icons', 'img'].map((directory) => ({
-					src: `src/${directory}/**/*`,
-					dest: sharedAssetsDir,
-				})),
-				hook: 'writeBundle',
-				copyOnce: true,
-				flatten: false,
-			}),
+			{
+				name: 'copy-static-assets',
+				writeBundle() {
+					for (const dir of ['brand', 'cp', 'fonts', 'icons', 'img']) {
+						const source = path.resolve('src', dir);
+						if (fs.existsSync(source)) {
+							fs.cpSync(source, path.join(sharedAssetsDir, dir), {
+								recursive: true,
+								filter: file => !path.basename(file).startsWith('.'),
+							});
+						}
+					}
+				},
+			},
 			viteCompression({ filter: /\.(js|mjs|json|css|map)$/i }),
 			visualizer({ filename: `${outputDir}/stats.html`, template: 'treemap', sourcemap: true }),
 		],

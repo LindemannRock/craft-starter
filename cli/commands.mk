@@ -212,7 +212,7 @@ update-composer:
 	@$(call require_project, ddev composer update)
 
 update-npm:
-	@$(call require_project, ddev exec npx npm-check --update --ignore @lindemannrock/craft-cli)
+	@$(call require_project, ddev exec npm run update)
 
 export CLI_VERSION ALLOW_MAJOR
 update-cli:

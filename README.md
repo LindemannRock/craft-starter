@@ -164,7 +164,7 @@ Three commands open interactive pickers so you don't have to remember sub-target
 | ---------------------- | -------------------------------------------------------------- |
 | `make update-craft`    | `craft update all` — Craft CMS + plugins via Craft's updater   |
 | `make update-composer` | `composer update` — latest matching versions                   |
-| `make update-npm`      | Frontend packages in project `node_modules/` (via `npm-check`) |
+| `make update-npm`      | Frontend packages in project `node_modules/` (via `npm-check-updates`) |
 | `make update-cli`      | Update the project CLI (source checkout updates CLI tooling)                |
 
 Tip: pick "Craft CMS + plugins" in the picker to see a checklist of available updates (Craft + each plugin) — uncheck anything you want to skip. Selecting all runs `craft update all`; partial selections run `craft update <handle>` for each chosen package.
