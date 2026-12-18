@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := help
-CLI_VERSION ?= 0.1.0
+CLI_VERSION ?= 0.2.0
 export CLI_VERSION CLI_SOURCE DEST
 .PHONY: help export
 help:
-	@echo 'make export DEST=../my-project [CLI_VERSION=0.1.0]'
+	@echo 'make export DEST=../my-project [CLI_VERSION=$(CLI_VERSION)]'
 	@echo 'Local package testing: make export DEST=../my-project CLI_SOURCE=../craft-cli/cli'
 
 export:
