@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-CLI_VERSION ?= 0.2.0
+CLI_VERSION ?= 0.3.0
 export CLI_VERSION CLI_SOURCE DEST
 .PHONY: help export
 help:
